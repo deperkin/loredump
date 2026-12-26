@@ -787,7 +787,8 @@ function widthOfCard() {
   return (inner - (n - 1) * 12) / n - 30;
 }
 
-const PRESETS = [['All', 0], ['Last 30 days', 30], ['Last 7 days', 7], ['Last 24 hours', 1]];
+// A young project has no button for a time longer than its own: that one would show the same as All.
+const PRESETS = [['All', 0], ['Last 30 days', 30], ['Last 7 days', 7], ['Last 24 hours', 1]].filter(([, days]) => LAST - days > FIRST || !days);
 const fromOf = (days) => (days ? Math.max(FIRST, LAST - days) : FIRST);
 function numbers() {
   $('from').value = stamp(range.from);
