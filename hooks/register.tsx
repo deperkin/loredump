@@ -185,17 +185,18 @@ export const register: Register = (on, options) => {
     const opening = await read($, isOpening)
     const saving = await read($, isSaving)
 
+    // Two lines, however long the words: only the phase is cut when they do not fit.
     return (
-      <Box gap={2} alignItems="center" justifyContent="space-between">
-        <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-          <Text bold>{step ? `${step.project}: ${step.title}` : now.name}</Text>
-          <Box gap={2}>
-            {step?.phase ? <Text dimColor>{step.phase}</Text> : null}
-            {check ? <Text color={check.color}>{check.text}</Text> : null}
-            <Text color={changed ? 'warning' : undefined}>{files}</Text>
+      <Box columnGap={2} flexWrap="nowrap" alignItems="center" justifyContent="space-between">
+        <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
+          <Text bold wrap="truncate-end">{step ? `${step.project}: ${step.title}` : now.name}</Text>
+          <Box columnGap={2} flexWrap="nowrap" overflow="hidden">
+            {step?.phase ? <Box flexShrink={1} minWidth={0}><Text dimColor wrap="truncate-end">{step.phase}</Text></Box> : null}
+            {check ? <Box flexShrink={0}><Text color={check.color}>{check.text}</Text></Box> : null}
+            <Box flexShrink={0}><Text color={changed ? 'warning' : undefined}>{files}</Text></Box>
           </Box>
         </Box>
-        <Box gap={1} flexShrink={0}>
+        <Box columnGap={1} flexWrap="nowrap" flexShrink={0}>
           {isUnsaved ? <Button key="save" label={saving ? 'Saving…' : 'Save'} onPress={() => pressSave($, save)} /> : null}
           <Button key="open" label={opening ? 'Writing…' : 'Open the lore'} onPress={() => pressOpen($)} />
         </Box>
