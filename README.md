@@ -1,10 +1,12 @@
-# History plugin (working name)
+# Lore Dump
 
 A project's commits as a map, its numbers over time, and its way of working, in one HTML file that needs no network. For any git project. Private until the author publishes it.
 
 ```
-node bin/history.js C:\path\to\project --open     # writes .factory/history.html in the project
-node bin/history.js <folder> --out page.html      # writes nothing in the project
+node bin/lore.js C:\path\to\project --open     # writes .lore/lore.html in the project
+node bin/lore.js <folder> --out page.html      # writes nothing in the project
+node bin/lore.js one two --out page.html          # several projects in one page, with a Projects tab
+node bin/lore.js --list projects.json --out page.html
 npm run demo                                      # Tidepool, a made-up project, and its page
 npm test
 ```
@@ -14,24 +16,24 @@ Needs Node 20 and git, no packages. Names and addresses of people are not read. 
 ## Without any settings
 
 - **Rows:** the scope of `feat(scope):`, or a name before a colon that is used three times or more, else the folder that most of a commit's files are in. At most 30; the rest is "Other".
-- **Columns:** the version tag a commit first came out in; months when there are no version tags.
+- **Columns:** the version tag a commit first came out in; without version tags weeks, months or years, by the length of the history.
 - **Numbers:** tests, lines and files of code, counted from git for every commit.
 - **Factory tab:** the lists in `CLAUDE.md` and `AGENTS.md`. No tab when there are none.
 
-## Settings, all optional, in the project's `.factory/`
+## Settings, all optional, in the project's `.lore/`
 
 | File | Holds |
 |---|---|
-| `history.json` | `name`, `branch`, `features` (`name` with `words`, a pattern for the first line, or `paths`), `app` (folders that are the app itself), `measurements`, `checks`, `rules` (`name`, `about`, `file`, `heading`) |
+| `lore.json` | `name`, `branch`, `features` (`name` with `words`, a pattern for the first line, or `paths`), `app` (folders that are the app itself), `measurements`, `checks`, `rules` (`name`, `about`, `file`, `heading`) |
 | `flow.json` | the drawing of how a step is made: 4 to 10 steps and rows of items under it |
 | `measurements.tsv` | date, commit, measurement, value, note, with tabs between them |
 
-`demo/tidepool.js` has an example of each.
+`demo/tidepool.js` has an example of each. The list of projects is `[{ "folder": "...", "settings": "..." }]`; `settings` is a folder that takes the place of the project's `.lore/`, so that nothing has to be written in it. `local/` here is left out of git: the author's own list and settings are in it.
 
 ## Steps
 
 1. Done: the page on a made-up project, with nothing of a real one inside.
-2. The page on two real projects; several projects in one page.
+2. Done: the page on two real projects; several projects in one page.
 3. The band above the chat: current step, last check, files not committed, a button to the page.
 4. Setup, the factory commands and first rules.
-5. The GitHub page: name, licence, pictures, install line. Published only on the author's word.
+5. The GitHub page: a search for the name on GitHub, licence, pictures, install line. Published only on the author's word.

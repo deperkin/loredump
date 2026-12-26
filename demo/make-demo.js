@@ -123,9 +123,9 @@ function stream() {
   commit('main', { subject: 'Tests and tools: the history page, its drawing and the rules', day: end, minute: 600 }, new Map([
     ['CLAUDE.md', demo.claude],
     ['docs/release.md', demo.release],
-    ['.factory/.gitignore', 'history.html\nmeasurements.tsv\n'],
-    ['.factory/history.json', `${JSON.stringify(demo.config, null, 2)}\n`],
-    ['.factory/flow.json', `${JSON.stringify(demo.flow, null, 2)}\n`],
+    ['.lore/.gitignore', 'lore.html\nmeasurements.tsv\n'],
+    ['.lore/lore.json', `${JSON.stringify(demo.config, null, 2)}\n`],
+    ['.lore/flow.json', `${JSON.stringify(demo.flow, null, 2)}\n`],
   ]));
   for (const { name, day, commits } of demo.branches) {
     const start = Math.max(...Object.keys(lastBefore).map(Number).filter((d) => d <= day));
@@ -149,7 +149,7 @@ function make(folder) {
     const commit = git(['rev-parse', '--short=8', `v${version}^{commit}`]).trim(), date = new Date((START + day * DAY) * 1000).toISOString().slice(0, 10);
     return demo.measured[version].map((value, k) => [date, commit, ids[k], value, version].join('\t'));
   });
-  fs.writeFileSync(path.join(folder, '.factory', 'measurements.tsv'), `# date, commit, measurement, value, note\n${rows.join('\n')}\n`);
+  fs.writeFileSync(path.join(folder, '.lore', 'measurements.tsv'), `# date, commit, measurement, value, note\n${rows.join('\n')}\n`);
 }
 
 if (require.main === module) {

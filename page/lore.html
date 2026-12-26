@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<!-- The history page; lib/build.js puts the data in. -->
+<!-- The lore page; lib/build.js puts the data in. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>Project history</title>
+<title>The lore</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #191919; color: #efefef; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
   header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 14px; border-bottom: 1px solid #474747; }
   h1 { font-size: 16px; margin: 0; }
-  button, input { font: inherit; color: inherit; background: #262626; border: 1px solid #474747; border-radius: 6px; padding: 4px 10px; }
+  button, input, select { font: inherit; color: inherit; background: #262626; border: 1px solid #474747; border-radius: 6px; padding: 4px 10px; }
   #find { width: 220px; }
   button { cursor: pointer; }
   button:hover:enabled { background: #383838; }
@@ -73,6 +73,12 @@
   .card th { font-weight: 400; color: #9c9c9c; }
   .card .read { position: absolute; z-index: 1; pointer-events: none; width: 230px; background: #262626; border: 1px solid #474747; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
   [role="tab"]:not(:first-child) { border-left: 0; }
+  [role="tab"][hidden]:first-child + [role="tab"] { border-left: 1px solid #474747; border-radius: 6px 0 0 6px; }
+  #view-projects { flex: 1; min-width: 0; overflow: auto; padding: 14px; }
+  #view-projects a { display: block; color: inherit; text-decoration: none; }
+  #view-projects a:hover { background: #222; border-color: #338ced; }
+  #view-projects h3 { font-size: 17px; }
+  #view-projects svg { height: 60px; cursor: inherit; }
   #view-factory { flex: 1; min-width: 0; overflow: auto; padding: 14px; }
   #view-factory h2 { font-size: 16px; margin: 6px 0 2px; }
   #view-factory h2 + p { margin: 0 0 10px; }
@@ -102,9 +108,10 @@
 </head>
 <body>
 <header>
-  <h1>Project history</h1>
+  <h1>The lore</h1>
+  <select id="pick" aria-label="Project" hidden></select>
   <div role="tablist" aria-label="Views">
-    <button role="tab" id="tab-map" aria-controls="view-map" aria-selected="true">Commits</button><button role="tab" id="tab-numbers" aria-controls="numbers" aria-selected="false" tabindex="-1">Performance</button><button role="tab" id="tab-factory" aria-controls="view-factory" aria-selected="false" tabindex="-1">Factory</button>
+    <button role="tab" id="tab-projects" aria-controls="view-projects" aria-selected="false" tabindex="-1" hidden>Projects</button><button role="tab" id="tab-map" aria-controls="view-map" aria-selected="true">Commits</button><button role="tab" id="tab-numbers" aria-controls="numbers" aria-selected="false" tabindex="-1">Performance</button><button role="tab" id="tab-factory" aria-controls="view-factory" aria-selected="false" tabindex="-1">Factory</button>
   </div>
   <div id="range" role="group" aria-label="Dates shown" hidden>
     <span id="presets"></span>
@@ -124,6 +131,7 @@
   <button id="save">Save as SVG</button>
   </div>
 </header>
+<div id="view-projects" role="tabpanel" aria-labelledby="tab-projects" hidden></div>
 <div id="numbers" role="tabpanel" aria-labelledby="tab-numbers" hidden></div>
 <div id="view-factory" role="tabpanel" aria-labelledby="tab-factory" hidden></div>
 <main id="view-map" role="tabpanel" aria-labelledby="tab-map">
@@ -148,8 +156,13 @@
     </div>
   </aside>
 </main>
+<!--PROJECTS-->
 <script>
-const DATA = /*DATA*/null;
+// Each project's data stands in a script of its own; only the chosen one is read.
+const PROJECTS = /*SUMMARY*/null;
+const several = PROJECTS.length > 1;
+const askedFor = PROJECTS.findIndex((p) => p.name === new URLSearchParams(location.search).get('project'));
+const DATA = JSON.parse(document.querySelectorAll('script.project')[Math.max(0, askedFor)].textContent);
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -817,7 +830,7 @@ for (const id of ['from', 'to']) {
 
 // ---- The Factory tab: how a step is made, and the rules as their files hold them ----
 
-/** The drawing, from .factory/flow.json: the steps as a loop, to the right above and back below. */
+/** The drawing, from .lore/flow.json: the steps as a loop, to the right above and back below. */
 function flowChart() {
   const { flow, checks } = DATA.factory, { steps, strips, guard } = flow;
   const text = (x, y, s, cls = 's', anchor = 'middle') => `<text x="${f(x)}" y="${f(y)}" class="${cls}" text-anchor="${anchor}">${esc(s)}</text>`;
@@ -879,13 +892,33 @@ function factory() {
   };
 }
 
+/** The Projects tab: every project in the page, the one worked on last first. */
+function projects() {
+  if ($('view-projects').childElementCount) return;
+  const most = Math.max(1, ...PROJECTS.flatMap((p) => p.weeks)), n = PROJECTS[0].weeks.length;
+  const bars = (p) => `<svg viewBox="0 0 ${n * 10} 60" preserveAspectRatio="none" role="img" aria-label="Commits per week, the last ${n} weeks: ${p.weeks.join(', ')}">${p.weeks.map((w, k) => `<rect x="${k * 10 + 1}" y="${w ? f(59 - Math.max(2, (w / most) * 56)) : 58}" width="8" height="${w ? f(Math.max(2, (w / most) * 56)) : 1}" fill="${w ? '#338ced' : '#474747'}"/>`).join('')}</svg>`;
+  const facts = (p) => [['Commits', p.commits.toLocaleString('en-US')], ['From', p.from], ['To', p.to], ['Version', p.version], ['Features', p.features], ['Tests', p.tests && p.tests.toLocaleString('en-US')], ['Lines of code', p.lines && p.lines.toLocaleString('en-US')]].filter((x) => x[1]);
+  $('view-projects').innerHTML = `<p class="muted">The bars are commits per week over the last ${n} weeks, on one scale for all projects. Click a project for its map.</p><div class="cards">${[...PROJECTS].sort((a, b) => b.to.localeCompare(a.to)).map((p) => `<a class="card" href="?project=${encodeURIComponent(p.name)}"><h3>${esc(p.name)}</h3>${bars(p)}<dl>${factList(facts(p))}</dl></a>`).join('')}</div>`;
+}
+
 const app = DATA.name;
 const TABS = {
-  map: { panel: 'view-map', tools: 'maptools', title: `${app}: history`, open: () => { resize(); redraw(); } },
+  projects: { panel: 'view-projects', title: 'All projects: the lore', hash: '#projects', open: projects },
+  map: { panel: 'view-map', tools: 'maptools', title: `${app}: the lore`, open: () => { resize(); redraw(); } },
   numbers: { panel: 'numbers', tools: 'range', title: `${app}: performance`, hash: '#performance', open: numbers },
   factory: { panel: 'view-factory', title: `${app}: the factory`, hash: '#factory', open: factory },
 };
-document.title = document.querySelector('h1').textContent = `${app}: history`;
+document.title = document.querySelector('h1').textContent = several ? 'All projects: the lore' : `${app}: the lore`;
+if (several) {
+  $('tab-projects').hidden = false;
+  if (askedFor >= 0) document.title = `${app}: the lore`;
+  $('pick').innerHTML = PROJECTS.map((p) => `<option${p.name === app ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+  // The same tab of the other project.
+  $('pick').onchange = (e) => {
+    const tab = Object.values(TABS).find((t) => !$(t.panel).hidden);
+    location.href = `?project=${encodeURIComponent(e.target.value)}${tab.hash || ''}`;
+  };
+} else delete TABS.projects;
 if (!DATA.measures.some((m) => m.group === 'app')) {
   TABS.numbers.title = `${app}: numbers`;
   $('tab-numbers').textContent = 'Numbers';
@@ -904,6 +937,7 @@ function show(tab) {
     $('tab-' + name).tabIndex = on ? 0 : -1;
   }
   document.querySelector('h1').textContent = TABS[tab].title;
+  $('pick').hidden = !several || tab === 'projects';
   TABS[tab].open();
   history.replaceState(null, '', TABS[tab].hash || (selected ? '#' + selected.id : location.pathname + location.search));
 }
@@ -920,6 +954,7 @@ let later = 0;
 addEventListener('resize', () => { clearTimeout(later); later = setTimeout(() => { if (!$('numbers').hidden) numbers(); }, 150); });
 const opened = Object.keys(TABS).find((n) => TABS[n].hash && TABS[n].hash === location.hash);
 if (opened) show(opened);
+else if (several) show(askedFor < 0 ? 'projects' : 'map');
 </script>
 </body>
 </html>

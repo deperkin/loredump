@@ -11,7 +11,7 @@ const { tidy, kind, sortFeatures, sortVersions } = require('../lib/sort.js');
 const { isCode, isTest, ONE_TEST } = require('../lib/numbers.js');
 const { split, bullets, section } = require('../lib/factory.js');
 
-const BOX = fs.mkdtempSync(path.join(os.tmpdir(), 'history-test-'));
+const BOX = fs.mkdtempSync(path.join(os.tmpdir(), 'lore-test-'));
 test.after(() => fs.rmSync(BOX, { recursive: true, force: true }));
 
 const git = (repo, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.autocrlf=false', ...args], { cwd: repo, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
@@ -93,20 +93,20 @@ test('without settings: name, months, folders, no factory; and no text can break
   const { data } = build(repo);
   assert.strictEqual(data.name, 'plain');
   assert.strictEqual(data.factory, null);
-  assert.match(data.columns[0], /^\d{4}-\d\d$/);
+  assert.match(data.columns[0], /^\d{1,2} \w+$/);
   assert.deepStrictEqual(data.rows, ['Engine', 'Project files']);
-  const html = page(data);
-  assert.strictEqual(html.match(/<\/script>/g).length, 1);
-  const json = html.split('const DATA = ')[1].split(';\nconst $ =')[0];
+  const html = page([data]);
+  assert.strictEqual(html.match(/<\/script>/g).length, 2);
+  const json = html.split('class="project">')[1].split('</script>')[0];
   assert.deepStrictEqual(JSON.parse(json), JSON.parse(JSON.stringify(data)));
   assert.ok(!html.includes('t@example.com'), 'no address of a person');
 });
 
 test('a branch and a measurement that are not there are named', () => {
-  const repo = project('wrong', [['Start', { 'a.js': '1\n', '.factory/history.json': '{"branch":"nope"}' }]]);
+  const repo = project('wrong', [['Start', { 'a.js': '1\n', '.lore/lore.json': '{"branch":"nope"}' }]]);
   assert.throws(() => build(repo), /no branch called "nope"/);
-  fs.writeFileSync(path.join(repo, '.factory/history.json'), '{"measurements":{"start":{}}}');
-  fs.writeFileSync(path.join(repo, '.factory/measurements.tsv'), '2025-01-01\t\tstrat\t1\n');
+  fs.writeFileSync(path.join(repo, '.lore/lore.json'), '{"measurements":{"start":{}}}');
+  fs.writeFileSync(path.join(repo, '.lore/measurements.tsv'), '2025-01-01\t\tstrat\t1\n');
   assert.throws(() => build(repo), /line 1: "strat" is not one/);
 });
 
@@ -114,6 +114,36 @@ test('features: own ones first, then scopes and names used often, then folders',
   const list = [c('feat(tide-chart): a'), c('fix(Tide-chart): b'), c('feat(tide-chart): c'), c('Note: only once', ['src/map/x.js']), c('Pay by card', ['src/x.js']), c('Up', ['lib/net/a.js', 'lib/net/b.js', 'docs/c.md']), c('Release 1.0.0', ['package.json'])];
   sortFeatures(list, [{ name: 'Money', words: '\\bpay\\b' }]);
   assert.deepStrictEqual(list.map((x) => x.feature), ['Tide chart', 'Tide chart', 'Tide chart', 'Map', 'Money', 'Net', 'Releases']);
+});
+
+test('the project’s own name is no feature, and README is Docs', () => {
+  const list = ['Deep Sea: a crab', 'Deep Sea: a clam', 'Deep Sea: a pearl', 'README: how'].map((s) => c(s, ['public/fish/a.js']));
+  sortFeatures(list, [], 'DeepSea');
+  assert.deepStrictEqual(list.map((x) => x.feature), ['Fish', 'Fish', 'Fish', 'Fish']);
+  assert.strictEqual(tidy('Deep Sea: a crab', 'DeepSea'), 'A crab');
+  const docs = Array.from({ length: 3 }, () => c('README: how'));
+  sortFeatures(docs, [], 'DeepSea');
+  assert.strictEqual(docs[0].feature, 'Docs');
+});
+
+test('columns without versions: weeks, months, years', () => {
+  const at = (...dates) => dates.map((date) => c(date, [], { date }));
+  assert.deepStrictEqual(sortVersions(at('2024-12-30', '2025-01-05', '2025-01-06'), []), ['30 Dec', '6 Jan']);
+  assert.deepStrictEqual(sortVersions(at('2024-01-01', '2025-03-01'), []), ['2024-01', '2025-03']);
+  const long = Array.from({ length: 60 }, (_, i) => new Date(Date.UTC(2018, i, 1)).toISOString().slice(0, 10));
+  assert.deepStrictEqual(sortVersions(at(...long), []), ['2018', '2019', '2020', '2021', '2022']);
+});
+
+test('several projects in one page, with settings kept elsewhere', () => {
+  const one = project('one', [['A', { 'a.js': '1\n' }]]), two = project('two', [['B', { 'b.js': '1\n2\n' }], ['C', { 'c.js': '1\n' }]]);
+  const settings = path.join(BOX, 'settings');
+  fs.mkdirSync(settings);
+  fs.writeFileSync(path.join(settings, 'lore.json'), '{"name":"one","features":[{"name":"Mine","words":"."}]}');
+  const html = page([build(one).data, build(two, { settings }).data]);
+  const sum = JSON.parse(html.split('const PROJECTS = ')[1].split(';\n')[0]);
+  assert.deepStrictEqual(sum.map((p) => [p.name, p.commits, p.lines, p.weeks.at(-1)]), [['one', 1, 1, 1], ['one (2)', 2, 3, 2]]);
+  assert.strictEqual(html.match(/class="project"/g).length, 2);
+  assert.ok(!fs.existsSync(path.join(two, '.lore')), 'nothing is written in the project');
 });
 
 test('versions: a commit belongs to the first version it came out in', () => {
