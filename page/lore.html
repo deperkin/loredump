@@ -17,6 +17,8 @@
   button:disabled { opacity: .4; cursor: default; }
   :focus-visible { outline: 2px solid #338ced; outline-offset: 1px; }
   .kind { display: inline-flex; gap: 6px; align-items: center; }
+  #versions button { margin-left: 4px; }
+  #versions [aria-pressed="true"] { background: #1757ac; border-color: #338ced; }
   .kind[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
   .muted { color: #9c9c9c; }
   .gap { flex: 1; }
@@ -122,6 +124,7 @@
   <div class="tools" id="maptools">
   <span class="muted" id="sum"></span>
   <span id="kinds" role="group" aria-label="Kinds shown"></span>
+  <span id="versions" role="group" aria-label="Whose versions the columns are" hidden></span>
   <span class="gap"></span>
   <input id="find" type="search" placeholder="Find a word or a commit id" aria-label="Find commits">
   <span class="muted" id="found" aria-live="polite"></span>
@@ -161,7 +164,8 @@
 // Each project's data stands in a script of its own; only the chosen one is read.
 const PROJECTS = /*SUMMARY*/null;
 const several = PROJECTS.length > 1;
-const askedFor = PROJECTS.findIndex((p) => p.name === new URLSearchParams(location.search).get('project'));
+const ASKED = new URLSearchParams(location.search);
+const askedFor = PROJECTS.findIndex((p) => p.name === ASKED.get('project'));
 const DATA = JSON.parse(document.querySelectorAll('script.project')[Math.max(0, askedFor)].textContent);
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -171,7 +175,12 @@ const CW = 540, CH = 200, PX = 620, PY = 250;
 const GUTTER = 214, TOP = 40; // the names at the left and the versions on top, in screen pixels
 const DETAIL = 0.33; // from this zoom on, single commits instead of one bubble a cell
 const COLOR = ['#338ced', '#e76624', '#9c9c9c', '#00a888', '#efefef'];
-const { rows, columns, kinds, features } = DATA;
+const { rows, kinds, features } = DATA;
+// An app for the desktop and one for the phone can have versions of their own: the
+// same commits, in other columns.
+const VERSIONS = DATA.versions || [], line = Math.max(0, VERSIONS.findIndex((v) => v.name === ASKED.get('versions')));
+const columns = VERSIONS.length ? VERSIONS[line].columns : DATA.columns;
+if (line) DATA.commits.forEach((c, i) => { [c[3], c[5]] = VERSIONS[line].of[i]; });
 
 const commits = DATA.commits.map((c, i) => ({ i, id: c[0], date: c[1], row: c[2], col: c[3], kind: c[4], version: c[5], plain: c[6], more: c[7], links: c[8], files: c[9], subject: c[10], time: c[11], app: !!c[12], count: c[13] }));
 const cells = new Map();
@@ -909,6 +918,16 @@ const TABS = {
   numbers: { panel: 'numbers', tools: 'range', title: `${app}: performance`, hash: '#performance', open: numbers },
   factory: { panel: 'view-factory', title: `${app}: the factory`, hash: '#factory', open: factory },
 };
+if (VERSIONS.length) {
+  $('versions').hidden = false;
+  $('versions').append('Versions:', ...VERSIONS.map((v, n) => {
+    const b = el('button', { textContent: v.name });
+    b.setAttribute('aria-pressed', n === line);
+    // Read anew, with the commit that is open.
+    b.onclick = () => { if (n !== line) location.href = `?${new URLSearchParams({ project: app, versions: v.name })}${selected ? '#' + selected.id : ''}`; };
+    return b;
+  }));
+}
 document.title = document.querySelector('h1').textContent = several ? 'All projects: the lore' : `${app}: the lore`;
 if (several) {
   $('tab-projects').hidden = false;

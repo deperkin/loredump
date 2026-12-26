@@ -79,7 +79,7 @@ The guards read the words of a command. They catch a slip, not somebody who mean
 ## Without any settings
 
 - **Rows:** the scope of `feat(scope):`, or a name before a colon that is used three times or more, else the folder that most of a commit's files are in. At most 30; the rest is "Other".
-- **Columns:** the version tag a commit first came out in; without version tags weeks, months or years, by the length of the history.
+- **Columns:** the version a commit first came out in: from the version tags, else from the changes of the version in `package.json` when there are more than three, else weeks, months or years, by the length of the history. Tags with a name in front, such as `android-v1.2.0`, are versions of their own: buttons above the map change between them.
 - **Numbers:** tests, lines and files of code, counted from git for every commit.
 - **Factory tab:** the lists in `.lore/rules.md`, `CLAUDE.md` and `AGENTS.md`. No tab when there are none.
 
@@ -87,7 +87,7 @@ The guards read the words of a command. They catch a slip, not somebody who mean
 
 | File | Holds |
 |---|---|
-| `lore.json` | `name`, `branch`, `features` (`name` with `words`, a pattern for the first line, or `paths`), `app` (folders that are the app itself), `measurements`, `checks` (`name`, `run`, `slow`), `setup`, `rules` (`name`, `about`, `file`, `heading`) |
+| `lore.json` | `name`, `branch`, `features` (`name` with `words`, a pattern for the first line, or `paths`), `versions` (the buttons above the map: `name`, with `tags`, what the tags begin with, or `commits`, such as `{ "1.0": "a1b2c3d4" }`; with neither, the app's own), `counts` (graphs of your own, counted in every commit: `name`, `files` and `words`, two patterns, and `better`, `up` or `down`), `files` (`measurements.tsv` or `flow.json` kept in another place, such as `{ "measurements.tsv": "docs/measures.tsv" }`), `app` (folders that are the app itself), `measurements`, `checks` (`name`, `run`, `slow`), `setup`, `rules` (`name`, `about`, `file`, `heading`) |
 | `flow.json` | the drawing of how a step is made: 4 to 10 steps and rows of items under it |
 | `measurements.tsv` | date, commit, measurement, value, note, with tabs between them |
 

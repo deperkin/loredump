@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { make } = require('../demo/make-demo.js');
 const { build, page } = require('../lib/build.js');
-const { tidy, kind, sortFeatures, sortVersions } = require('../lib/sort.js');
+const { tidy, kind, sortFeatures, sortVersions, versionLines } = require('../lib/sort.js');
 const { isCode, isTest, ONE_TEST } = require('../lib/numbers.js');
 const { split, bullets, section } = require('../lib/factory.js');
 
@@ -151,6 +151,45 @@ test('versions: a commit belongs to the first version it came out in', () => {
   const columns = sortVersions(list, [{ name: 'v1.0.0', commit: 'b' }, { name: 'v1.1.0', commit: 'merge' }, { name: 'nightly', commit: 'later' }]);
   assert.deepStrictEqual(list.map((x) => x.version), ['1.0.0', '1.0.0', '1.1.0', '1.1.0', 'not released yet']);
   assert.deepStrictEqual(columns, ['1.0.0', '1.1.0', 'next']);
+});
+
+test('versions of an app and of its phone app stand beside each other', () => {
+  const at = (v) => ({ 'package.json': `{\n  "name": "both",\n  "version": "${v}"\n}\n` });
+  const repo = project('both', [['Start', at('0.1.0')], ['Release 0.2.0', at('0.2.0')], ['A', { 'a.js': '1\n' }], ['Release 0.3.0', at('0.3.0')], ['B', { 'b.js': '1\n' }], ['Release 0.4.0', at('0.4.0')], ['C', { 'c.js': '1\n' }]]);
+  git(repo, 'tag', 'android-v0.1.0', 'HEAD~2');
+  const { data } = build(repo);
+  assert.deepStrictEqual(data.columns, ['0.1.0', '0.2.0', '0.3.0', '0.4.0', 'next']);
+  assert.deepStrictEqual(data.versions.map((v) => [v.name, v.columns]), [['App', data.columns], ['Android', ['0.1.0', 'next']]]);
+  assert.deepStrictEqual(data.versions[1].of.map((x) => x[0]), [0, 0, 0, 0, 0, 1, 1]);
+  assert.deepStrictEqual(data.commits.map((x) => x[3]), [0, 1, 2, 2, 3, 3, 4]);
+
+  const first = git(repo, 'rev-parse', '--short=8', 'HEAD~3').trim();
+  const settings = path.join(BOX, 'both-settings');
+  fs.mkdirSync(settings);
+  fs.writeFileSync(path.join(settings, 'lore.json'), JSON.stringify({ versions: [{ name: 'Mac', commits: { '0.3.0': first } }, { name: 'Windows' }, { name: 'Phone', tags: 'android' }] }));
+  const asked = build(repo, { settings }).data;
+  assert.deepStrictEqual(asked.versions.map((v) => [v.name, v.columns.length]), [['Mac', 2], ['Windows', 5], ['Phone', 2]]);
+  // A project with tags of one kind only has no buttons, and few versions in package.json do not count.
+  assert.strictEqual(build(project('few', [['Start', at('1.0.0')], ['Release', at('1.1.0')]])).data.versions, undefined);
+  assert.deepStrictEqual(versionLines([{ name: 'v1.0', commit: 'a' }, { name: 'nightly', commit: 'b' }], () => []), [{ name: 'App', tags: [{ name: '1.0', commit: 'a' }] }]);
+});
+
+test('counts of one\u2019s own, and files kept in another place', () => {
+  const repo = project('own', [['A', { 'a.js': '// later\n// later\n', 'b.md': 'later\n' }], ['B', { 'c.js': '// later\n' }], ['C', { 'x.js': '1\n' }], ['D', { 'a.js': '1\n' }]]);
+  const settings = path.join(BOX, 'own-settings');
+  fs.mkdirSync(settings);
+  const say = (more) => fs.writeFileSync(path.join(settings, 'lore.json'), JSON.stringify({ measurements: { start: { name: 'Start' } }, counts: [{ name: 'Later', files: '\\.js$', words: '^// later', better: 'down' }], ...more }));
+  fs.mkdirSync(path.join(repo, 'docs'));
+  fs.writeFileSync(path.join(repo, 'docs/m.tsv'), `2025-06-01\t${git(repo, 'rev-parse', '--short=8', 'HEAD').trim()}\tstart\t2.5\n`);
+  say({ files: { 'measurements.tsv': 'docs/m.tsv' } });
+  const { measures } = build(repo, { settings }).data;
+  assert.deepStrictEqual(measures.find((m) => m.name === 'Later').points, [[0, 2], [1, 3], [3, 1]]);
+  assert.deepStrictEqual(measures[0].points, [[3, 2.5, '2025-06-01', '']]);
+  assert.deepStrictEqual(build(repo, { settings, max: 2 }).data.measures.find((m) => m.name === 'Later').points, [[0, 3], [1, 1]]);
+  say({ files: { 'flow.json': 'nowhere.json' } });
+  assert.throws(() => build(repo, { settings }), /nowhere\.json is not there/);
+  say({ counts: [{ name: 'Bad', files: '(', words: 'x' }] });
+  assert.throws(() => build(repo, { settings }), /"counts", Bad/);
 });
 
 test('kinds and first lines', () => {
