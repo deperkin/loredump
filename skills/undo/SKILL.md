@@ -15,4 +15,4 @@ Undo the setup of the project of the current folder, or of the folder in the arg
 
 4. **Look** at `git status --short`. When setup's files had been committed, their going is a change that is not committed yet: say so, and offer to commit it. Do not commit unasked.
 
-5. **Say** that the rules leave with the next session, since this one has read them already; the band and `/lore` stay, because they belong to the plugin.
+5. **Say** what happens to the rules: gone, they leave with the next session, since this one has read them already; when `.lore/rules.md` stays, they stay in force until its line in `CLAUDE.md` is taken out. Say too that the band and `/lore` stay, because they belong to the plugin.
