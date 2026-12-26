@@ -2,7 +2,7 @@
 'use strict';
 // What the band above the chat shows, as one line of JSON.
 //
-//   node bin/status.js <folder> [--state <folder>] [--project <name>]
+//   node scripts/status.js <folder> [--state <folder>] [--project <name>]
 //
 // The state folder (~/.claude/lore) holds current-step.json, { projects: {
 // <name>: { title, phase, saved, updated } } }, and checks/<any>.json, { app,
@@ -51,7 +51,7 @@ function check(state, root) {
 function status(folder, { state = HOME, project } = {}) {
   const root = works(folder, ['rev-parse', '--show-toplevel']);
   const changes = root && works(root, ['--no-optional-locks', 'status', '--porcelain']);
-  return { step: step(state, root || folder, project), check: root ? check(state, root) : null, changed: root && changes !== null ? changes.split('\n').filter(Boolean).length : null };
+  return { name: path.basename(root || folder), step: step(state, root || folder, project), check: root ? check(state, root) : null, changed: root && changes !== null ? changes.split('\n').filter(Boolean).length : null };
 }
 
 if (require.main === module) {

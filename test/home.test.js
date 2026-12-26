@@ -5,7 +5,7 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { status } = require('../bin/status.js');
+const { status } = require('../scripts/status.js');
 
 const BOX = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'lore-home-')));
 test.after(() => fs.rmSync(BOX, { recursive: true, force: true }));
@@ -21,7 +21,7 @@ function project(name) {
 }
 const home = path.join(BOX, 'home');
 const lore = (...args) => {
-  const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'lore.js'), ...args, '--home', home], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'lore.js'), ...args, '--home', home], { encoding: 'utf8' });
   return { code: r.status, text: r.stdout + r.stderr };
 };
 const names = () => JSON.parse(fs.readFileSync(path.join(home, 'lore.html'), 'utf8').split('const PROJECTS = ')[1].split(';\n')[0]).map((p) => p.name);
@@ -53,7 +53,7 @@ test('projects are added to the page and taken off it', () => {
 
 test('the band’s line: step, check, files not committed', () => {
   const repo = project('band'), state = path.join(BOX, 'state');
-  assert.deepStrictEqual(status(repo, { state }), { step: null, check: null, changed: 0 });
+  assert.deepStrictEqual(status(repo, { state }), { name: 'band', step: null, check: null, changed: 0 });
   fs.mkdirSync(path.join(state, 'checks'), { recursive: true });
   const steps = { Other: { title: 'O', phase: 'x', updated: '2030' }, Band: { title: 'B', phase: 'y', saved: true, updated: '2020' } };
   fs.writeFileSync(path.join(state, 'current-step.json'), JSON.stringify({ projects: steps }));

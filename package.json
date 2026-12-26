@@ -1,11 +1,11 @@
 {
   "name": "lore-dump",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
-  "description": "Working name. A map of a project's commits, its numbers and its way of working, in one HTML file.",
+  "description": "A map of a project's commits, its numbers and its way of working, in one HTML file.",
   "engines": { "node": ">=20" },
   "scripts": {
     "test": "node --test test/lore.test.js test/home.test.js",
-    "demo": "node demo/make-demo.js --again && node bin/lore.js demo/tidepool"
+    "demo": "node demo/make-demo.js --again && node scripts/lore.js demo/tidepool"
   }
 }

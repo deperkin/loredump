@@ -1,0 +1,21 @@
+{
+  "name": "lore-dump",
+  "version": "0.1.0",
+  "description": "Your project's whole backstory on one page, and a small band above the chat: current step, last check, files not committed.",
+  "author": { "name": "deperkin" },
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "saveCommand": {
+      "type": "string",
+      "title": "What Save does",
+      "description": "A slash command such as /my-save, or words for Claude. Empty: Claude commits what belongs to the work.",
+      "default": ""
+    },
+    "stateFolder": {
+      "type": "string",
+      "title": "Folder with the step and the checks",
+      "description": "Holds current-step.json and checks/. Empty: ~/.claude/lore.",
+      "default": ""
+    }
+  }
+}

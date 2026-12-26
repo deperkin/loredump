@@ -3,17 +3,35 @@
 A project's commits as a map, its numbers over time, and its way of working, in one HTML file that needs no network. For any git project. Private until the author publishes it.
 
 ```
-node bin/lore.js C:\path\to\project --open     # writes .lore/lore.html in the project
-node bin/lore.js <folder> --out page.html      # writes nothing in the project
-node bin/lore.js one two --out page.html          # several projects in one page, with a Projects tab
-node bin/lore.js --list projects.json --out page.html
-node bin/lore.js add C:\path\to\another        # puts a project on your own list, ~/.claude/lore/, and writes its page
-node bin/lore.js list | all --open | remove <name>
-npm run demo                                      # Tidepool, a made-up project, and its page
+node scripts/lore.js C:\path\to\project --open     # writes .lore/lore.html in the project
+node scripts/lore.js <folder> --out page.html       # writes nothing in the project
+node scripts/lore.js one two --out page.html       # several projects in one page, with a Projects tab
+node scripts/lore.js --list projects.json --out page.html
+node scripts/lore.js add C:\path\to\another         # puts a project on your own list, ~/.claude/lore/, and writes its page
+node scripts/lore.js list | all --open | remove <name>
+npm run demo                                       # Tidepool, a made-up project, and its page
 npm test
 ```
 
 Needs Node 20 and git, no packages. Names and addresses of people are not read. Commit messages, file names and rules are in the page: look through it before giving it to somebody.
+
+## In Claude Code
+
+The folder is also a Claude Code plugin. From a local copy, in a terminal:
+
+```
+claude plugin marketplace add C:\path\to\lore-dump
+claude plugin install lore-dump@lore-dump
+```
+
+A band then stands above the chat: the current step, the last check, how many files are not committed, **Save** and **Open the lore**. Save shows only when there is something to save; it asks Claude to commit the work and never to push. `/lore` opens the page, `/lore add [folder]`, `/lore remove <name>` and `/lore list` keep the list of projects.
+
+| Setting | Holds |
+|---|---|
+| `saveCommand` | what Save does: a slash command of your own, or words for Claude |
+| `stateFolder` | the folder with `current-step.json` and `checks/`; `~/.claude/lore` when empty |
+
+Without a step or a check the band shows the folder's name and the files. It asks again every 20 seconds and after each answer.
 
 ## Without any settings
 
@@ -36,7 +54,7 @@ Needs Node 20 and git, no packages. Names and addresses of people are not read. 
 
 1. Done: the page on a made-up project, with nothing of a real one inside.
 2. Done: the page on two real projects; several projects in one page.
-3. Being tried: the band above the chat (current step, last check, files not committed, a button to the page). `bin/status.js` gives what it shows; the band itself is still a trial outside this repo.
+3. Done: the band above the chat and `/lore`. `scripts/status.js` gives what the band shows, `hooks/register.tsx` draws it.
 4. Setup, the factory commands and first rules.
 5. The dashboard, without the parts that fit one person only.
 6. The side panel for VS Code: each project's step, the last check, and buttons for the dashboard and the lore. This is a VS Code extension, a second thing to install beside the Claude Code plugin; setup offers to install it. The pages open in the person's default browser.
