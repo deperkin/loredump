@@ -39,8 +39,17 @@ function named(text: string, { never, home, root }: Setup) {
   })
 }
 
-export function judge(setup: Setup, tool: string, input: Record<string, unknown>): Verdict {
-  const command = typeof input.command === 'string' ? input.command : ''
+/** Setup gives the choices to its own script as text, and they name the folders to keep out of. Only when the whole command is that one call, the text is left out. */
+function withoutChoices(command: string, plugin: string) {
+  const [head = '', ...rest] = command.replace(/\r\n/g, '\n').split(" <<'EOF'\n")
+  const [, script = ''] = /^\s*node "([^"$`\n]+)" (?:show|write) "[^"$`\n]*"$/.exec(head) ?? []
+  const isOwn = plugin !== '' && plain(script, plugin) === `${plain(plugin, plugin).replace(/\/$/, '')}/scripts/setup.js`
+  return isOwn && rest.length === 1 && /^EOF\s*$/.test((rest[0] ?? '').split(/^(?=EOF$)/m).slice(1).join('')) ? head : command
+}
+
+export function judge(setup: Setup, tool: string, input: Record<string, unknown>, plugin = ''): Verdict {
+  const whole = typeof input.command === 'string' ? input.command : ''
+  const command = tool === 'Bash' ? withoutChoices(whole, plugin) : whole
   const isShell = tool === 'Bash' || tool === 'PowerShell'
   const folder = named(isShell ? command : String(input.file_path ?? input.notebook_path ?? ''), setup)
   if (folder) return { decision: 'deny', reason: `${folder} is on this project's list of folders to keep out of. Use a copy, or ask the person to do it themselves.` }

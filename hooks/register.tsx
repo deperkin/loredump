@@ -145,7 +145,7 @@ export const register: Register = (on, options) => {
     const verdict = await next(e)
     if (verdict.decision === 'deny' || !GUARDED.has(e.tool)) return verdict
     const setup = await setupOf($, state)
-    return (setup && judge(setup, e.tool, e.input as Record<string, unknown>)) ?? verdict
+    return (setup && judge(setup, e.tool, e.input as Record<string, unknown>, $.plugin.root)) ?? verdict
   }).catch(($, e, next) => (next.called ? next(e) : { decision: 'ask', reason: 'The guard of Lore Dump failed, so it asks.' }))
 
   on('prompt.compose', async ($, e, next) => {

@@ -1,5 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
+import { judge } from './guard'
+
 const BAND = { plugin: 'loredump', component: 'AbovePrompt', requestId: 'band', props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 100, scroll: { offset: 0, bodyRows: 10 }, view: {} } } as const
 const BUSY = { name: 'tidepool', step: { project: 'Tidepool', title: 'Tides at night', phase: 'Testing', saved: false }, check: { at: 1, failed: ['lint'], passed: 3, old: false }, changed: 4 }
 const QUIET = { name: 'tidepool', step: null, check: null, changed: 0 }
@@ -110,6 +112,22 @@ test('guards ask before what others see, and keep out of the named folders', asy
   expect(await verdict('Edit', { file_path: 'C:\\dev\\tidepool\\real-photos\\a.txt' })).toBe('deny')
   expect(await verdict('Edit', { file_path: 'C:\\dev\\tidepool\\src\\a.txt' })).toBe('allow')
   expect(await verdict('Read', { file_path: 'C:\\dev\\tidepool\\src\\a.txt' })).toBe('allow')
+})
+
+test('setup can be run again when its choices name a folder to keep out of', async () => {
+  const root = 'C:\\plugins\\loredump', call = 'node "C:/plugins/loredump/scripts/setup.js" show "."', choices = '{"checks":[{"name":"x","run":"npm run deploy"}],"never":["~/Tides"]}'
+  const verdict = (command: string) => judge(SETUP, 'Bash', { command }, root)?.decision ?? 'none'
+  expect(verdict(`${call} <<'EOF'\n${choices}\nEOF`)).toBe('none')
+  expect(verdict(`${call.replace('show', 'write')} <<'EOF'\n${choices}\nEOF\n`)).toBe('none')
+  // Anything more than that one call is read whole.
+  for (const command of [
+    `${call} <<'EOF'\n${choices}\nEOF\nrm -rf ~/Tides`,
+    `${call} <<'EOF'\n{}\nEOF\ncat ~/Tides/log <<'EOF'\nx\nEOF`,
+    `${call} <<EOF\n$(cat ~/Tides/log)\nEOF`,
+    `${call} && cat ~/Tides/log <<'EOF'\n${choices}\nEOF`,
+    `node "C:/other/scripts/setup.js" show "." <<'EOF'\n${choices}\nEOF`,
+    `node "C:/plugins/loredump/scripts/setup.js" show "~/Tides" <<'EOF'\n{}\nEOF`,
+  ]) expect(`${command}: ${verdict(command)}`).toBe(`${command}: deny`)
 })
 
 test('a project that was not set up has no guards and no words for Claude', async ($, on) => {
