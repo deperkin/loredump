@@ -38,4 +38,6 @@ Needs Node 20 and git, no packages. Names and addresses of people are not read. 
 2. Done: the page on two real projects; several projects in one page.
 3. Being tried: the band above the chat (current step, last check, files not committed, a button to the page). `bin/status.js` gives what it shows; the band itself is still a trial outside this repo.
 4. Setup, the factory commands and first rules.
-5. The GitHub page: a search for the name on GitHub, licence, pictures, install line. Published only on the author's word.
+5. The dashboard, without the parts that fit one person only.
+6. The side panel for VS Code: each project's step, the last check, and buttons for the dashboard and the lore. This is a VS Code extension, a second thing to install beside the Claude Code plugin; setup offers to install it. The pages open in the person's default browser.
+7. The GitHub page: a search for the name on GitHub, licence, pictures, install lines for both parts. Published only on the author's word.
