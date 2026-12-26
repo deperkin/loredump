@@ -15,6 +15,7 @@ const HELP = `/lore                 write the page of your projects and open it
 /lore add [folder]    put a project on it (this one, when no folder is given)
 /lore remove <name>   take a project off it; the project itself is not touched
 /lore list            the projects on it
+/lore dash            how they all stand now, and what the sessions cost
 /loredump:setup       checks, rules and guards for this project; /loredump:undo takes them back
 /loredump:check       run the checks; /loredump:save and /loredump:security go with it
 /loredump:uninstall   take everything back, in all projects, and remove the plugin`
@@ -121,7 +122,7 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     const result = await next(e)
-    await $.command.register({ name: 'lore', description: 'Your projects’ history on one page: open it, add or remove a project', argumentHint: '[add [folder] | remove <name> | list]' })
+    await $.command.register({ name: 'lore', description: 'Your projects’ history on one page: open it, add or remove a project, or see how they all stand', argumentHint: '[add [folder] | remove <name> | list | dash]' })
     void refresh($, state)
     $.clock.every(EVERY, () => void refresh($, state))
     return result
@@ -133,6 +134,7 @@ export const register: Register = (on, options) => {
     const what = rest.replace(/^(["'])(.*)\1$/, '$2')
     if (!verb) return { text: (await open($)).text }
     if (verb === 'list') return { text: (await script($, 'lore.js', ['list'], 10_000)).text }
+    if (verb === 'dash') return { text: (await script($, 'dash.js', ['--open', ...(state ? ['--state', state] : [])], 120_000)).text }
     if (verb === 'add') return { text: (await script($, 'lore.js', ['add', what || (await $.session.cwd())], 120_000)).text }
     if (verb === 'remove' && what) return { text: (await script($, 'lore.js', ['remove', what], 120_000)).text }
     return { text: HELP }

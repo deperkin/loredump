@@ -75,4 +75,4 @@ if (require.main === module) {
   console.log(JSON.stringify(status(path.resolve(positionals[0] || '.'), values)));
 }
 
-module.exports = { status };
+module.exports = { status, json, check };

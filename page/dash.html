@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<!-- The dashboard; scripts/dash.js puts the data in. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Lore Dump: the dashboard</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #191919; color: #efefef; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 10px 18px; border-bottom: 1px solid #474747; }
+  main { max-width: 1180px; margin: 0 auto; padding: 6px 18px 48px; }
+  h1 { font-size: 16px; margin: 0; }
+  h2 { font-size: 16px; margin: 26px 0 8px; }
+  h3 { font-size: 14px; margin: 0 0 6px; }
+  p { margin: 0 0 10px; }
+  a { color: #6fb1f5; }
+  :focus-visible { outline: 2px solid #338ced; outline-offset: 1px; }
+  .muted { color: #a3a3a3; }
+  .small { font-size: 13px; }
+  .card { border: 1px solid #474747; border-radius: 8px; padding: 12px 14px; min-width: 0; }
+  .needs { border-color: #e76624; }
+  .needs ul { margin: 0; padding-left: 20px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+  .two { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); margin-top: 18px; }
+  .two > div, .wide { min-width: 0; overflow-x: auto; }
+  .tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .big { font-size: 26px; font-weight: 600; line-height: 1.3; }
+  .now { color: #ff9a5c; }
+  .step ul { margin: 6px 0 0; padding: 0; list-style: none; }
+  .step li { overflow-wrap: anywhere; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 14px 6px 0; border-bottom: 1px solid #303030; }
+  th { font-weight: 600; color: #a3a3a3; font-size: 13px; white-space: nowrap; }
+  th.n, td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.subject { overflow-wrap: anywhere; min-width: 220px; }
+  .good { color: #5fc98f; }
+  .bad { color: #ff8080; }
+  .warn { color: #f0b429; }
+  code { font: 13px Consolas, ui-monospace, monospace; background: #262626; border-radius: 4px; padding: 1px 5px; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { fill: #a3a3a3; font-size: 12px; }
+  .line { stroke: #303030; }
+  .base { stroke: #7a7a7a; }
+  .bar { fill: #338ced; }
+  .day:hover .bar, .day:focus .bar { fill: #6fb1f5; }
+  .day:focus { outline: none; }
+  .hit { fill: transparent; }
+  #tip { position: fixed; pointer-events: none; background: #262626; border: 1px solid #474747; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  summary { cursor: pointer; color: #a3a3a3; margin: 8px 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><h1>The dashboard</h1><span class="muted" id="when"></span><a id="lore" hidden>Open the lore</a></header>
+<main id="main"></main>
+<div id="tip" hidden></div>
+<script>
+const DATA = /*DATA*/null;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const usd = (n) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const many = (n, one, more = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : more}`;
+const two = (n) => String(n).padStart(2, '0');
+const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
+const clock = (t) => { const d = new Date(t); return `${day(t)} ${two(d.getHours())}:${two(d.getMinutes())}`; };
+/** How long ago, counted when the page was written: it is a picture of that moment. */
+const ago = (t) => {
+  const m = Math.max(0, Math.round((DATA.now - t) / 60000));
+  return m < 2 ? 'now' : m < 90 ? `${m} minutes ago` : m < 48 * 60 ? `${Math.round(m / 60)} hours ago` : `${Math.round(m / 1440)} days ago`;
+};
+// A sign goes with each color, for those who do not see the difference.
+const mark = (kind, text) => `<span class="${kind}">${{ good: '✓', bad: '✗', warn: '!' }[kind]} ${esc(text)}</span>`;
+const table = (heads, rows) => `<div class="wide"><table><thead><tr>${heads.map((h) => (h.startsWith('#') ? `<th class="n">${esc(h.slice(1))}</th>` : `<th>${esc(h)}</th>`)).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td${heads[i].startsWith('#') ? ' class="n"' : heads[i] === 'Last commit' ? ' class="subject"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+
+function attention() {
+  const out = [];
+  for (const s of DATA.steps) if (/^waiting/i.test(s.phase)) out.push(`<b>${esc(s.project)}</b>: ${esc(s.phase)}`);
+  for (const p of DATA.projects) {
+    const name = `<b>${esc(p.name)}</b>`;
+    if (p.gone) out.push(`${name}: there is no git project at ${esc(p.folder)} any more. <code>/lore remove ${esc(p.name)}</code> takes it off.`);
+    if (p.wrong) out.push(`${name}: ${esc(p.wrong)}`);
+    if (p.check?.failed.length) out.push(`${name}: check failed (${esc(p.check.failed.join(', '))}), ${ago(p.check.at)}`);
+    if (p.changed) out.push(`${name}: ${many(p.changed, 'file')} not committed`);
+  }
+  return `<h2>Needs attention</h2><section class="card${out.length ? ' needs' : ''}">${out.length ? `<ul>${out.map((o) => `<li>${o}</li>`).join('')}</ul>` : mark('good', DATA.projects.length ? 'Nothing. Go outside.' : 'Nothing, since no project is on the list yet.')}</section>`;
+}
+
+function steps() {
+  const card = (s) => `<section class="card step"><h3>${esc(s.project)}: ${esc(s.title)}</h3><div>${s.saved ? mark('good', s.phase) : `<span class="now">${esc(s.phase)}</span>`} <span class="muted small">${ago(s.at)}</span></div>
+    <ul class="small">${s.done.map((d) => `<li class="muted">✓ ${esc(d)}</li>`).join('')}${s.left.map((d) => `<li>○ ${esc(d)}</li>`).join('')}${s.next ? `<li class="muted">Then: ${esc(s.next)}</li>` : ''}</ul></section>`;
+  const open = DATA.steps.filter((s) => !s.saved), saved = DATA.steps.filter((s) => s.saved), grid = (list) => `<div class="grid">${list.map(card).join('')}</div>`;
+  return `<h2>Steps</h2>${DATA.steps.length ? `${open.length ? grid(open) : '<p class="muted">None is open.</p>'}${saved.length ? `<details><summary>${saved.length} saved in the last week</summary>${grid(saved)}</details>` : ''}` : '<p class="muted">No step in the last week. In a project that was set up, Claude names its step by itself: <code>/loredump:setup</code></p>'}`;
+}
+
+function projects() {
+  if (!DATA.projects.length) return '<h2>Projects</h2><p class="muted">Put a project on the list with <code>/lore add</code>.</p>';
+  const row = (p) => {
+    const name = DATA.lore && !p.gone ? `<a href="${esc(DATA.lore)}?project=${encodeURIComponent(p.name)}">${esc(p.name)}</a>` : esc(p.name);
+    if (p.gone) return [name, mark('bad', 'not found'), '', '', ''];
+    const c = p.check;
+    const check = !c ? '<span class="muted">not checked yet</span>' : `${c.failed.length ? mark('bad', `failed: ${c.failed.join(', ')}`) : mark('good', `${c.passed} passed`)}<div class="muted small">${ago(c.at)}${c.old ? ', before the last commit' : ''}</div>`;
+    const on = p.setup ? [p.setup.ask && 'asks first', p.setup.never && `keeps out of ${many(p.setup.never, 'folder')}`].filter(Boolean).join(', ') || 'set up' : '';
+    return [name, p.changed ? mark('warn', `${p.changed} not committed`) : mark('good', 'committed'), p.commit ? `${esc(p.commit.subject)}<div class="muted small">${esc(p.commit.hash)}, ${ago(p.commit.at)}</div>` : '', check, on ? esc(on) : '<span class="muted">none</span>'];
+  };
+  return `<h2>Projects</h2>${table(['Project', 'Files', 'Last commit', 'Last check', 'Guards'], [...DATA.projects].sort((a, b) => (b.commit?.at || 0) - (a.commit?.at || 0)).map(row))}`;
+}
+
+/** The smallest round step that covers the highest day in at most four lines. */
+function scale(most) {
+  for (let pow = 0.01; ; pow *= 10) for (const m of [1, 2, 5]) if (m * pow * 4 >= most) return m * pow;
+}
+
+function chart(days) {
+  const W = 1140, H = 210, left = 56, base = H - 24, top = 12, step = scale(Math.max(0.01, ...days.map((d) => d.usd))), lines = Math.max(1, Math.ceil(Math.max(...days.map((d) => d.usd)) / step - 1e-9));
+  const slot = (W - left) / days.length, wide = Math.min(24, slot - 4), y = (v) => base - (v / (step * lines)) * (base - top);
+  const date = (d) => { const t = new Date(DATA.now); t.setHours(12); t.setDate(t.getDate() - d.back); return day(t); };
+  let out = '';
+  for (let k = 0; k <= lines; k += 1) out += `<line class="${k ? 'line' : 'base'}" x1="${left}" x2="${W}" y1="${y(k * step)}" y2="${y(k * step)}"/><text x="${left - 8}" y="${y(k * step) + 4}" text-anchor="end">$${step < 1 ? (k * step).toFixed(2) : k * step}</text>`;
+  days.forEach((d, i) => {
+    const x = left + i * slot + (slot - wide) / 2, h = d.usd ? Math.max(1, base - y(d.usd)) : 0, r = Math.min(4, h), t = base - h, says = `${date(d)}: ${d.n ? `${usd(d.usd)}, ${many(d.n, 'session')}` : 'no sessions'}`;
+    out += `<g class="day" data-tip="${esc(says)}">${h ? `<path class="bar" d="M${x} ${base}V${t + r}Q${x} ${t} ${x + r} ${t}H${x + wide - r}Q${x + wide} ${t} ${x + wide} ${t + r}V${base}Z"/>` : ''}<rect class="hit" x="${left + i * slot}" y="${top}" width="${slot}" height="${base - top}"/></g>`;
+    if (d.back % 7 === 0) out += `<text x="${x + wide / 2}" y="${H - 6}" text-anchor="middle">${d.back ? date(d).slice(5) : 'today'}</text>`;
+  });
+  return { svg: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cost per day over the last 30 days; the table under it has the same numbers">${out}</svg>`, rows: days.filter((d) => d.n).reverse().map((d) => [date(d), usd(d.usd), d.n]) };
+}
+
+function cost() {
+  const c = DATA.cost;
+  if (!c) return '';
+  const { svg, rows } = chart(c.days), names = ['Today', 'Last 7 days', 'Last 30 days', `Since ${day(c.from)}`];
+  const month = c.folders.filter((f) => f.month > 0), rest = c.folders.filter((f) => !(f.month > 0));
+  const row = (f) => [esc(f.name), usd(f.month), usd(f.usd), f.n, (f.minutes / 60).toFixed(1), day(f.last)], heads = ['Folder', '#30 days', '#All', '#Sessions', '#Hours of work', '#Last'];
+  return `<h2>What the sessions cost</h2><p class="muted">Claude Code's own totals: what the API would charge. With a subscription you do not pay this per session. A session counts on the day it began.${c.waiting ? ` ${many(c.waiting, 'older session is', 'older sessions are')} not read yet; the next time goes on with them.` : ''}</p>
+  <div class="tiles">${c.tiles.map((t, i) => `<section class="card"><div class="muted">${names[i]}</div><div class="big">${usd(t.usd)}</div><div class="muted small">${many(t.n, 'session')}</div></section>`).join('')}</div>
+  <h3 style="margin-top:18px">Per day, the last 30 days</h3>${svg}
+  <details><summary>The same as a table</summary>${table(['Day', '#Cost', '#Sessions'], rows)}</details>
+  <div class="two"><div><h3>Per folder</h3>${month.length ? table(heads, month.map(row)) : '<p class="muted">None in the last 30 days.</p>'}${rest.length ? `<details><summary>${many(rest.length, 'folder')} without a session in the last 30 days</summary>${table(heads, rest.map(row))}</details>` : ''}</div>
+  <div><h3>Per model, the last 30 days</h3>${table(['Model', '#Cost'], c.models.map((m) => [esc(m.name), usd(m.usd)]))}</div></div>`;
+}
+
+document.getElementById('when').textContent = `as it was on ${clock(DATA.now)}; /lore dash writes it again`;
+if (DATA.lore) Object.assign(document.getElementById('lore'), { hidden: false, href: DATA.lore });
+document.getElementById('main').innerHTML = attention() + projects() + steps() + cost();
+const tip = document.getElementById('tip');
+addEventListener('mousemove', (e) => {
+  const at = e.target.closest?.('[data-tip]');
+  tip.hidden = !at;
+  if (!at) return;
+  tip.textContent = at.dataset.tip;
+  tip.style.left = `${Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8)}px`;
+  tip.style.top = `${e.clientY - tip.offsetHeight - 10}px`;
+});
+</script>
+</body>
+</html>

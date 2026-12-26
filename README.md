@@ -24,7 +24,7 @@ claude plugin marketplace add C:\path\to\loredump
 claude plugin install loredump@loredump
 ```
 
-A band then stands above the chat: the current step, the last check, how many files are not committed, **Save** and **Open the lore**. Save shows only when there is something to save; it asks Claude to commit the work and never to push. `/lore` opens the page, `/lore add [folder]`, `/lore remove <name>` and `/lore list` keep the list of projects.
+A band then stands above the chat: the current step, the last check, how many files are not committed, **Save** and **Open the lore**. Save shows only when there is something to save; it asks Claude to commit the work and never to push. `/lore` opens the page, `/lore add [folder]`, `/lore remove <name>` and `/lore list` keep the list of projects. `/lore dash` opens the dashboard.
 
 | Setting | Holds |
 |---|---|
@@ -32,6 +32,12 @@ A band then stands above the chat: the current step, the last check, how many fi
 | `stateFolder` | the folder with `current-step.json` and `checks/`; `~/.claude/lore` when empty |
 
 Without a step or a check the band shows the folder's name and the files. It asks again every 20 seconds and after each answer.
+
+### The dashboard
+
+`/lore dash` (or `node scripts/dash.js --open`) writes one page for all projects on the list: what needs attention (files not committed, a failed check, a step that waits for you), the steps with what is left, each project's last commit and check, and what the sessions cost per day, folder and model.
+
+The cost comes from the totals in Claude Code's own transcripts on this computer. Only numbers and folder names are taken over, nothing of what was said; `--no-cost` leaves it out. Claude Code deletes transcripts after about a month, so the numbers are kept in `~/.claude/lore/sessions.json`. That record in the transcripts is not documented and may change; without it the page has no cost part.
 
 ### Setting a project up
 
@@ -80,6 +86,6 @@ The guards read the words of a command. They catch a slip, not somebody who mean
 2. Done: the page on two real projects; several projects in one page.
 3. Done: the band above the chat and `/lore`. `scripts/status.js` gives what the band shows, `hooks/register.tsx` draws it.
 4. Done: setup, first rules, guards, and the commands check, save and security.
-5. The dashboard, without the parts that fit one person only.
+5. Done: the dashboard, `/lore dash`.
 6. The side panel for VS Code: each project's step, the last check, and buttons for the dashboard and the lore. This is a VS Code extension, a second thing to install beside the Claude Code plugin; setup offers to install it. The pages open in the person's default browser.
 7. The GitHub page: a search for the name on GitHub, licence, pictures, install lines for both parts, and a way to donate (the author has a QR code; a link beside it for those who read on a phone). Published only on the author's word.

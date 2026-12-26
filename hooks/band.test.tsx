@@ -85,7 +85,8 @@ test('/lore adds this project or a folder with spaces, and explains itself', asy
   await lore('add "C:/my apps/one"')
   await lore('remove one')
   await lore('')
-  expect(seen.ran.join(' ; ')).toBe('lore.js add C:/dev/tidepool ; lore.js add C:/my apps/one ; lore.js remove one ; lore.js list ; lore.js all --open')
+  await lore('dash')
+  expect(seen.ran.join(' ; ')).toBe('lore.js add C:/dev/tidepool ; lore.js add C:/my apps/one ; lore.js remove one ; lore.js list ; lore.js all --open ; dash.js --open')
   expect((await lore('what')).text).toMatch(/\/lore add/)
 })
 

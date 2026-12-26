@@ -19,17 +19,10 @@ Your own projects together, in one page in ~/.claude/lore:
 that nothing has to be written in the project. The page needs no network.`;
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const { build, page } = require('../lib/build.js');
+const { open } = require('../lib/open.js');
 const { HOME, listFile, pageFile, readList, add, remove } = require('../lib/home.js');
-
-function open(file) {
-  const cmd = { win32: 'explorer.exe', darwin: 'open' }[process.platform] || 'xdg-open';
-  const child = spawn(cmd, [file], { detached: true, stdio: 'ignore' });
-  child.on('error', () => console.log('Open it in a browser yourself.'));
-  child.unref();
-}
 
 /** Reads the projects and writes their page. One that cannot be read is named and left out. */
 function write(wanted, out, max) {
