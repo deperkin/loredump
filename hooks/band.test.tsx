@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-const BAND = { plugin: 'lore-dump', component: 'AbovePrompt', requestId: 'band', props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 100, scroll: { offset: 0, bodyRows: 10 }, view: {} } } as const
+const BAND = { plugin: 'loredump', component: 'AbovePrompt', requestId: 'band', props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 100, scroll: { offset: 0, bodyRows: 10 }, view: {} } } as const
 const BUSY = { name: 'tidepool', step: { project: 'Tidepool', title: 'Tides at night', phase: 'Testing', saved: false }, check: { at: 1, failed: ['lint'], passed: 3, old: false }, changed: 4 }
 const QUIET = { name: 'tidepool', step: null, check: null, changed: 0 }
 
@@ -96,7 +96,7 @@ test('Save in a project that was set up runs its own save', async ($, on) => {
   const seen = engine(on, { ...BUSY, setup: SETUP })
   const ui = await band($)
   await ui.press({ key: 'save' })
-  expect(seen.commands.join()).toBe('lore-dump:save|')
+  expect(seen.commands.join()).toBe('loredump:save|')
 })
 
 test('guards ask before what others see, and keep out of the named folders', async ($, on) => {
@@ -123,6 +123,6 @@ test('a project that was set up tells Claude how to name the step', { options: {
   engine(on, { ...QUIET, setup: SETUP })
   on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'Hi', scope: 'shared' }] }))
   const { sections } = await $.prompt.compose(ASKED)
-  expect(sections.map((s: { id: string }) => s.id).join()).toBe('intro,lore-dump:step')
+  expect(sections.map((s: { id: string }) => s.id).join()).toBe('intro,loredump:step')
   expect(sections[1]?.text ?? '').toMatch(/scripts\/step\.js" --state "C:\/state" set --project "tidepool"/)
 })

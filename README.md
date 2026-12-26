@@ -20,8 +20,8 @@ Needs Node 20 and git, no packages. Names and addresses of people are not read. 
 The folder is also a Claude Code plugin. From a local copy, in a terminal:
 
 ```
-claude plugin marketplace add C:\path\to\lore-dump
-claude plugin install lore-dump@lore-dump
+claude plugin marketplace add C:\path\to\loredump
+claude plugin install loredump@loredump
 ```
 
 A band then stands above the chat: the current step, the last check, how many files are not committed, **Save** and **Open the lore**. Save shows only when there is something to save; it asks Claude to commit the work and never to push. `/lore` opens the page, `/lore add [folder]`, `/lore remove <name>` and `/lore list` keep the list of projects.
@@ -35,7 +35,7 @@ Without a step or a check the band shows the folder's name and the files. It ask
 
 ### Setting a project up
 
-`/lore-dump:setup` looks at the project, asks what you want, shows the files, and writes them after your yes. Until then the plugin only shows the band: no rules, no guards.
+`/loredump:setup` looks at the project, asks what you want, shows the files, and writes them after your yes. Until then the plugin only shows the band: no rules, no guards.
 
 | Part | What it does | Where it is kept |
 |---|---|---|
@@ -47,11 +47,15 @@ Without a step or a check the band shows the folder's name and the files. It ask
 | No keys in commits | a git hook on this computer; an existing hook is left alone | `.git/hooks/pre-commit` |
 | Notes | what was done and what is left, for the next session | the file in `setup.notes` |
 
-Then there are `/lore-dump:check [all]`, `/lore-dump:save` and `/lore-dump:security [all]`.
+Then there are `/loredump:check [all]`, `/loredump:save` and `/loredump:security [all]`.
 
 The guards read the words of a command. They catch a slip, not somebody who means it, and they ask once too often when a command only talks about a push. The checks are command lines from the project's own `.lore/lore.json`: read that file before running the checks of a project you do not know, as you would its `npm test`.
 
-To undo it all: delete `.lore/`, the line `@.lore/rules.md` in `CLAUDE.md`, and `pre-commit` and `lore-secrets.js` in `.git/hooks/`.
+`/loredump:undo` takes it all back: it shows what goes, and keeps every file that you changed since. Of the check before a commit each computer has its own, so undo works on the one it runs on.
+
+### Taking it off the computer
+
+`/loredump:uninstall` undoes setup in every project where it ran on this computer, asks whether your list of projects, the page, the steps and the last checks may go too, and then removes the plugin. Your projects' own files and commits stay. By hand, after `/loredump:undo` in each project: `claude plugin uninstall loredump@loredump`, `claude plugin marketplace remove loredump`, and delete `~/.claude/lore/`.
 
 ## Without any settings
 

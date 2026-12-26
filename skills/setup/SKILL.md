@@ -35,4 +35,4 @@ Nothing is written before the person has seen it and said yes.
 
 6. **Run the checks once**: `node "${CLAUDE_PLUGIN_ROOT}/scripts/check.js" "<folder>" --state "${user_config.stateFolder}"`. A check that fails now was failing before, or its command is wrong: say which, and correct a wrong command in `.lore/lore.json`. Do not repair the project's code.
 
-7. **Tell the person** in a few lines: what is on, that the rules can be changed in `.lore/rules.md` at any time and are read from the next session on, and the commands: `/lore`, `/lore-dump:check`, `/lore-dump:save`, `/lore-dump:security`.
+7. **Tell the person** in a few lines: what is on, that the rules can be changed in `.lore/rules.md` at any time and are read from the next session on, and the commands: `/lore`, `/loredump:check`, `/loredump:save`, `/loredump:security`.

@@ -1,6 +1,6 @@
 {
-  "name": "lore-dump",
+  "name": "loredump",
   "description": "Lore Dump: your project's whole backstory, and a band above the chat.",
   "owner": { "name": "deperkin" },
-  "plugins": [{ "name": "lore-dump", "source": "./" }]
+  "plugins": [{ "name": "loredump", "source": "./" }]
 }

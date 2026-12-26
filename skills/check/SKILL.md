@@ -1,5 +1,5 @@
 ---
-description: Run this project's checks (the ones chosen in /lore-dump:setup) and report them. Add "all" for the slow ones too, or "only tests,lint".
+description: Run this project's checks (the ones chosen in /loredump:setup) and report them. Add "all" for the slow ones too, or "only tests,lint".
 argument-hint: "[all] [only <name,name>]"
 allowed-tools: Bash(node:*)
 ---

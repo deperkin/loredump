@@ -8,13 +8,12 @@
 // One line per check, and the end of the output of each that failed. The result
 // goes to <state>/checks/, where the band reads it. Exit 1 when one failed, 2
 // when there was nothing to run.
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const { works } = require('../lib/git.js');
-const { HOME, settingsOf } = require('../lib/home.js');
+const { HOME, settingsOf, checkFile } = require('../lib/home.js');
 
 const LINES = 15;
 const LONGEST = 15 * 60_000;
@@ -34,7 +33,7 @@ function main() {
   const folder = path.resolve(positionals[0] || '.'), root = works(folder, ['rev-parse', '--show-toplevel']);
   if (!root) throw new Error(`${folder} is not in a git project.`);
   const known = (settingsOf(root).config.checks || []).filter((c) => c && c.name && c.run);
-  if (!known.length) throw new Error('This project has no checks yet. /lore-dump:setup finds them.');
+  if (!known.length) throw new Error('This project has no checks yet. /loredump:setup finds them.');
   const only = values.only && values.only.split(',').map((n) => n.trim()).filter(Boolean);
   const strange = (only || []).filter((n) => !known.some((c) => c.name === n));
   if (strange.length) throw new Error(`There is no check called ${strange.join(', ')}. There are: ${known.map((c) => c.name).join(', ')}.`);
@@ -53,9 +52,9 @@ function main() {
 
   // A few chosen checks are not how the project stands.
   if (only) return;
-  const dir = path.join(values.state || HOME, 'checks'), mark = crypto.createHash('sha1').update(root).digest('hex').slice(0, 6);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, `${path.basename(root)}-${mark}.json`), `${JSON.stringify({ project: path.basename(root), app: root, ts: new Date().toISOString(), all: !!values.all, results, skipped }, null, 2)}\n`);
+  const file = checkFile(values.state || HOME, root);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify({ project: path.basename(root), app: root, ts: new Date().toISOString(), all: !!values.all, results, skipped }, null, 2)}\n`);
 }
 
 try {

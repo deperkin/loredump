@@ -15,13 +15,14 @@ const HELP = `/lore                 write the page of your projects and open it
 /lore add [folder]    put a project on it (this one, when no folder is given)
 /lore remove <name>   take a project off it; the project itself is not touched
 /lore list            the projects on it
-/lore-dump:setup      checks, rules and guards for this project
-/lore-dump:check      run the checks; /lore-dump:save and /lore-dump:security go with it`
+/loredump:setup       checks, rules and guards for this project; /loredump:undo takes them back
+/loredump:check       run the checks; /loredump:save and /loredump:security go with it
+/loredump:uninstall   take everything back, in all projects, and remove the plugin`
 
-const status = atom({ plugin: 'lore-dump', key: 'status' } as const, null)
-const project = atom({ plugin: 'lore-dump', key: 'project' } as const, null)
-const isOpening = atom({ plugin: 'lore-dump', key: 'isOpening' } as const, false)
-const isSaving = atom({ plugin: 'lore-dump', key: 'isSaving' } as const, false)
+const status = atom({ plugin: 'loredump', key: 'status' } as const, null)
+const project = atom({ plugin: 'loredump', key: 'project' } as const, null)
+const isOpening = atom({ plugin: 'loredump', key: 'isOpening' } as const, false)
+const isSaving = atom({ plugin: 'loredump', key: 'isSaving' } as const, false)
 
 /** Runs one of the plugin's own scripts. Never rejects: what went wrong is in `text`. */
 async function script($: EngineInterface, name: string, args: string[], timeoutMs: number) {
@@ -105,7 +106,7 @@ async function pressSave($: EngineInterface, save: string) {
   if (await read($, isSaving)) return
   await update($, isSaving, () => true)
   try {
-    const command = /^\/(\S+)\s*(.*)$/s.exec(save || ((await read($, status))?.setup ? '/lore-dump:save' : ''))
+    const command = /^\/(\S+)\s*(.*)$/s.exec(save || ((await read($, status))?.setup ? '/loredump:save' : ''))
     if (command?.[1]) await $.command.run({ command: command[1], args: command[2] ?? '' })
     else await $.prompt.submit({ text: save || SAVE, asUser: true, consent: 'Pressed Save on the band' })
   } catch {
@@ -150,7 +151,7 @@ export const register: Register = (on, options) => {
     const setup = await setupOf($, state)
     if (!setup?.steps) return { sections }
     const call = `node "${$.plugin.root.replace(/\\/g, '/')}/scripts/step.js"${state ? ` --state "${state}"` : ''}`
-    return { sections: [...sections, { id: 'lore-dump:step', text: stepRules(call, setup.root.split('/').at(-1) ?? ''), scope: 'session' as const }] }
+    return { sections: [...sections, { id: 'loredump:step', text: stepRules(call, setup.root.split('/').at(-1) ?? ''), scope: 'session' as const }] }
   })
 
   // The step this chat works on is the one it names itself.
