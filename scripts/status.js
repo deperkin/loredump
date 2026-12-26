@@ -7,12 +7,14 @@
 // The state folder (~/.claude/lore) holds current-step.json, { projects: {
 // <name>: { title, phase, saved, updated } } }, and checks/<any>.json, { app,
 // ts, results: [{ name, ok }] }. What is not there is null: the band then says
-// nothing of it. It never fails, since the band asks every few seconds.
+// nothing of it. `setup` holds what the guards need. It never fails, since the
+// band asks every few seconds.
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { parseArgs } = require('node:util');
 const { works } = require('../lib/git.js');
-const { HOME, same } = require('../lib/home.js');
+const { HOME, same, settingsOf } = require('../lib/home.js');
 
 function json(file) {
   try {
@@ -48,10 +50,24 @@ function check(state, root) {
   return { at: Date.parse(last.ts), failed, passed: last.results.filter((r) => r.ok === true).length, old: commit > Date.parse(last.ts) };
 }
 
+/** What setup switched on; null for a project that was not set up. Folders with their full path. */
+function setup(root) {
+  let config;
+  try {
+    config = settingsOf(root).config;
+  } catch {
+    return null; // The page says what is wrong with the settings.
+  }
+  if (!config.setup) return null;
+  const home = os.homedir().replace(/\\/g, '/'), { steps, ask, never } = config.setup;
+  const full = (f) => path.resolve(root, f.replace(/^~(?=$|[\\/])/, () => home)).replace(/\\/g, '/');
+  return { steps: !!steps, ask: !!ask, never: (Array.isArray(never) ? never : []).filter((f) => typeof f === 'string' && f.trim()).map(full), home, root: root.replace(/\\/g, '/') };
+}
+
 function status(folder, { state = HOME, project } = {}) {
   const root = works(folder, ['rev-parse', '--show-toplevel']);
   const changes = root && works(root, ['--no-optional-locks', 'status', '--porcelain']);
-  return { name: path.basename(root || folder), step: step(state, root || folder, project), check: root ? check(state, root) : null, changed: root && changes !== null ? changes.split('\n').filter(Boolean).length : null };
+  return { name: path.basename(root || folder), step: step(state, root || folder, project), check: root ? check(state, root) : null, changed: root && changes !== null ? changes.split('\n').filter(Boolean).length : null, setup: root ? setup(root) : null };
 }
 
 if (require.main === module) {

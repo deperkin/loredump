@@ -2,16 +2,21 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Status } from '../types'
+import { judge } from './guard'
 
 // The band above the chat, and the /lore command. What they know comes from
-// scripts/status.js and scripts/lore.js, which have their own tests.
+// scripts/status.js and scripts/lore.js, which have their own tests. In a project
+// that was set up it also asks before a push and the like, and tells Claude to
+// say which step it is on; in any other project it does neither.
 
 const EVERY = 20_000
 const SAVE = 'Save this step: look at what is not committed and commit what belongs to this work, in small commits with a plain first line. Leave out what holds secrets, and say what you left out. Do not push.'
 const HELP = `/lore                 write the page of your projects and open it
 /lore add [folder]    put a project on it (this one, when no folder is given)
 /lore remove <name>   take a project off it; the project itself is not touched
-/lore list            the projects on it`
+/lore list            the projects on it
+/lore-dump:setup      checks, rules and guards for this project
+/lore-dump:check      run the checks; /lore-dump:save and /lore-dump:security go with it`
 
 const status = atom({ plugin: 'lore-dump', key: 'status' } as const, null)
 const project = atom({ plugin: 'lore-dump', key: 'project' } as const, null)
@@ -41,12 +46,24 @@ function checkLine(check: NonNullable<Status['check']>) {
   return { text: `check passed${old}`, color: check.old ? 'warning' : 'success' }
 }
 
-let isAsking = false
+const GUARDED = new Set(['Bash', 'PowerShell', 'Edit', 'Write', 'NotebookEdit'])
+
+let asking: Promise<void> | null = null
 
 /** Asks what stands now; the band is drawn again only when that changed. */
-async function refresh($: EngineInterface, state: string) {
-  if (isAsking) return
-  isAsking = true
+function refresh($: EngineInterface, state: string) {
+  // One question at a time; who comes meanwhile waits for the same answer.
+  asking ??= ask($, state).finally(() => { asking = null })
+  return asking
+}
+
+/** An answer on its way does not know yet what has just changed, so this waits for it and asks anew. */
+async function askAnew($: EngineInterface, state: string) {
+  await asking
+  await refresh($, state)
+}
+
+async function ask($: EngineInterface, state: string) {
   try {
     const name = await read($, project)
     const { isDone, text } = await script($, 'status.js', [await $.session.cwd(), ...(state ? ['--state', state] : []), ...(name ? ['--project', name] : [])], 10_000)
@@ -55,10 +72,23 @@ async function refresh($: EngineInterface, state: string) {
     if (JSON.stringify(now) !== JSON.stringify(await read($, status))) await update($, status, () => now)
   } catch {
     // The band keeps what it showed; the next time may go better.
-  } finally {
-    isAsking = false
   }
 }
+
+/** What the project was set up with. The first call may come before the band knows. */
+async function setupOf($: EngineInterface, state: string) {
+  if (!(await read($, status))) await refresh($, state)
+  return (await read($, status))?.setup ?? null
+}
+
+const stepRules = (call: string, name: string) => `# The current step
+
+The person sees the step you are on in a band above the chat. Keep it right with the Bash tool, a few plain words per item:
+
+- A new step begins: \`${call} set --project "${name}" --title "<the step>" --phase "<what you are doing>" --left "<item>" --left "<item>"\`
+- You go on to something else (testing, waiting for the person): \`${call} phase --project "${name}" --phase "<now>" --done "<what is finished>"\`
+
+A question or a small repair is not a step. Say nothing about these updates in the chat.`
 
 async function pressOpen($: EngineInterface) {
   if (await read($, isOpening)) return
@@ -75,7 +105,7 @@ async function pressSave($: EngineInterface, save: string) {
   if (await read($, isSaving)) return
   await update($, isSaving, () => true)
   try {
-    const command = /^\/(\S+)\s*(.*)$/s.exec(save)
+    const command = /^\/(\S+)\s*(.*)$/s.exec(save || ((await read($, status))?.setup ? '/lore-dump:save' : ''))
     if (command?.[1]) await $.command.run({ command: command[1], args: command[2] ?? '' })
     else await $.prompt.submit({ text: save || SAVE, asUser: true, consent: 'Pressed Save on the band' })
   } catch {
@@ -107,21 +137,37 @@ export const register: Register = (on, options) => {
     return { text: HELP }
   })
 
+  // Guards: a verdict of the engine that is stricter stays.
+  on('tool.check', async ($, e, next) => {
+    const verdict = await next(e)
+    if (verdict.decision === 'deny' || !GUARDED.has(e.tool)) return verdict
+    const setup = await setupOf($, state)
+    return (setup && judge(setup, e.tool, e.input as Record<string, unknown>)) ?? verdict
+  }).catch(($, e, next) => (next.called ? next(e) : { decision: 'ask', reason: 'The guard of Lore Dump failed, so it asks.' }))
+
+  on('prompt.compose', async ($, e, next) => {
+    const { sections } = await next(e)
+    const setup = await setupOf($, state)
+    if (!setup?.steps) return { sections }
+    const call = `node "${$.plugin.root.replace(/\\/g, '/')}/scripts/step.js"${state ? ` --state "${state}"` : ''}`
+    return { sections: [...sections, { id: 'lore-dump:step', text: stepRules(call, setup.root.split('/').at(-1) ?? ''), scope: 'session' as const }] }
+  })
+
   // The step this chat works on is the one it names itself.
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
-    const named = /step\.js"?\s+(?:set|phase|saved)\b[^\n]*?--project\s+(?:"([^"]+)"|(\S+))/.exec(String(e.command ?? ''))
+    const named = /step\.js"?\s(?:[^\n]*?\s)?(?:set|phase|saved)\b[^\n]*?--project\s+(?:"([^"]+)"|(\S+))/.exec(String(e.command ?? ''))
     const result = await next(e)
     const name = named?.[1] ?? named?.[2]
     if (name) {
       await update($, project, () => name)
-      void refresh($, state)
+      void askAnew($, state)
     }
     return result
   }).catch(($, e, next) => next(e))
 
   on('turn.complete', async ($, e, next) => {
     await update($, isSaving, () => false)
-    void refresh($, state)
+    void askAnew($, state)
     return next(e)
   })
 

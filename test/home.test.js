@@ -53,7 +53,7 @@ test('projects are added to the page and taken off it', () => {
 
 test('the band’s line: step, check, files not committed', () => {
   const repo = project('band'), state = path.join(BOX, 'state');
-  assert.deepStrictEqual(status(repo, { state }), { name: 'band', step: null, check: null, changed: 0 });
+  assert.deepStrictEqual(status(repo, { state }), { name: 'band', step: null, check: null, changed: 0, setup: null });
   fs.mkdirSync(path.join(state, 'checks'), { recursive: true });
   const steps = { Other: { title: 'O', phase: 'x', updated: '2030' }, Band: { title: 'B', phase: 'y', saved: true, updated: '2020' } };
   fs.writeFileSync(path.join(state, 'current-step.json'), JSON.stringify({ projects: steps }));

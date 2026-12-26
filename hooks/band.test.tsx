@@ -42,7 +42,7 @@ test('shows step, check and files on every surface', async ($, on) => {
     expect((await ui.find({ type: 'Text', text: /committed/ }))?.text).toBe('4 not committed')
     await ui.unmount()
   }
-  expect(seen.ran[0]).toBe('status.js C:/dev/tidepool --project Tidepool')
+  expect(seen.ran.join(' ; ')).toMatch(/status\.js C:\/dev\/tidepool --project Tidepool/)
 })
 
 test('without steps and checks: the folder, and no Save when all is committed', async ($, on) => {
@@ -71,7 +71,7 @@ test('Save without a setting asks Claude to commit', async ($, on) => {
 test('Save runs the command of the setting', { options: { saveCommand: '/factory:save now', stateFolder: 'C:/state' } }, async ($, on) => {
   const seen = engine(on, BUSY)
   const ui = await band($)
-  expect(seen.ran[0]).toBe('status.js C:/dev/tidepool --state C:/state --project Tidepool')
+  expect(seen.ran.join(' ; ')).toMatch(/status\.js C:\/dev\/tidepool --state C:\/state --project Tidepool/)
   await ui.press({ key: 'save' })
   await ui.press({ key: 'save' })
   expect(seen.commands.join()).toBe('factory:save|now')
@@ -87,4 +87,42 @@ test('/lore adds this project or a folder with spaces, and explains itself', asy
   await lore('')
   expect(seen.ran.join(' ; ')).toBe('lore.js add C:/dev/tidepool ; lore.js add C:/my apps/one ; lore.js remove one ; lore.js list ; lore.js all --open')
   expect((await lore('what')).text).toMatch(/\/lore add/)
+})
+
+const ASKED = { model: 'm', promptModel: 'm', surfaces: [], tools: [], outputStyle: null, traits: [] }
+const SETUP = { steps: true, ask: true, never: ['C:/dev/tidepool/real-photos', 'C:/Users/ann/Tides'], home: 'C:/Users/ann', root: 'C:/dev/tidepool' }
+
+test('Save in a project that was set up runs its own save', async ($, on) => {
+  const seen = engine(on, { ...BUSY, setup: SETUP })
+  const ui = await band($)
+  await ui.press({ key: 'save' })
+  expect(seen.commands.join()).toBe('lore-dump:save|')
+})
+
+test('guards ask before what others see, and keep out of the named folders', async ($, on) => {
+  engine(on, { ...QUIET, setup: SETUP })
+  on('tool.check', () => ({ decision: 'allow' }))
+  const verdict = async (tool: string, input: Record<string, string>) => (await $.tool.check({ tool, input })).decision
+  for (const command of ['git push', 'cd x && git -C y push origin main', 'npm publish', 'pnpm run deploy', 'npx wrangler deploy', 'gh release create v1', 'git reset --hard HEAD~1', 'git clean -fd', 'vercel --prod']) expect(`${command}: ${await verdict('Bash', { command })}`).toBe(`${command}: ask`)
+  for (const command of ['git status', 'git commit -m "add push button"', 'npm test', 'git reset HEAD a.js', 'git clean -n', 'ls real-photos-copy', 'ls other/real-photos', 'ls /c/Users/ann/Tides2']) expect(`${command}: ${await verdict('Bash', { command })}`).toBe(`${command}: allow`)
+  for (const command of ['ls real-photos', 'rm -rf ./real-photos/a.jpg', 'cat ~/Tides/log', 'ls /c/users/ann/tides', 'dir "C:\\Users\\ann\\Tides"']) expect(`${command}: ${await verdict('Bash', { command })}`).toBe(`${command}: deny`)
+  expect(await verdict('Edit', { file_path: 'C:\\dev\\tidepool\\real-photos\\a.txt' })).toBe('deny')
+  expect(await verdict('Edit', { file_path: 'C:\\dev\\tidepool\\src\\a.txt' })).toBe('allow')
+  expect(await verdict('Read', { file_path: 'C:\\dev\\tidepool\\src\\a.txt' })).toBe('allow')
+})
+
+test('a project that was not set up has no guards and no words for Claude', async ($, on) => {
+  engine(on, QUIET)
+  on('tool.check', () => ({ decision: 'allow' }))
+  on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'Hi', scope: 'shared' }] }))
+  expect((await $.tool.check({ tool: 'Bash', input: { command: 'git push' } })).decision).toBe('allow')
+  expect((await $.prompt.compose(ASKED)).sections.length).toBe(1)
+})
+
+test('a project that was set up tells Claude how to name the step', { options: { stateFolder: 'C:/state' } }, async ($, on) => {
+  engine(on, { ...QUIET, setup: SETUP })
+  on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'Hi', scope: 'shared' }] }))
+  const { sections } = await $.prompt.compose(ASKED)
+  expect(sections.map((s: { id: string }) => s.id).join()).toBe('intro,lore-dump:step')
+  expect(sections[1]?.text ?? '').toMatch(/scripts\/step\.js" --state "C:\/state" set --project "tidepool"/)
 })
