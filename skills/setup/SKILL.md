@@ -13,10 +13,10 @@ Nothing is written before the person has seen it and said yes.
 
 2. **Look a little further** where the answer leaves a gap: when `checksFound` holds only the secret scan, look at the README and the build files for how this project is tested. Offer only a command that you saw written there. When `listsAlreadyIn` names a file, read its rules, so that you do not offer one that is there already. When `setUpBefore` is not null, this is a change: start from the choices of now.
 
-3. **Ask**, all in one AskUserQuestion, with what you found in the options:
-   - **Checks** (several can be chosen): each check that was found, with its command. Slow ones only run when asked for; say which.
-   - **Rules** (several can be chosen): the recommended ones that are not there yet. With more than fit, make one option "The six recommended ones" with a few words on each in its description.
-   - **Guards** (several can be chosen): ask before pushes, uploads and wiping work (`ask`); refuse a commit with a key in it (`secrets`; only when `commitCheck` says it is on or can be switched on, else say why not); folders Claude must keep out of, such as real data (`never`; the person types them).
+3. **Ask**, all in one AskUserQuestion, with what you found in the options. A question holds four options at most. Put what you recommend first, with "(Recommended)" at the end of its label:
+   - **Checks** (several can be chosen): each check that was found, with its command. Slow ones only run when asked for; say which. With more than four, make the quick ones together one option.
+   - **Rules** (several can be chosen): leave out what the project's or the person's own instructions already say, and name in the question what you left out. When more than two recommended ones remain, make them one option that names each in its description; the other options are single rules that are not in it. No rule stands in two options.
+   - **Guards** (several can be chosen): ask before pushes, uploads and wiping work (`ask`); refuse a commit with a key in it (`secrets`; only when `commitCheck` says it is on or can be switched on, else say why not); folders Claude must keep out of, such as real data (`never`): name the folder in the option when you saw one written in the project; the person types any other under Other.
    - **Notes**: where to write what was done and what is left, for the next session: a file from `notesFound`, a new `docs/notes.md`, or none.
 
    The current step in the band (`steps`) is on, unless the person does not want it.

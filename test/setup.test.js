@@ -87,10 +87,11 @@ test('a second setup keeps the person’s own words', () => {
   put(repo, { '.lore/rules.md': text(repo, '.lore/rules.md').replace('Be kind to crabs.', 'Be kind to all crabs.'), '.lore/flow.json': '{"mine":1}', 'docs/notes.md': 'mine' });
   const config = JSON.parse(text(repo, '.lore/lore.json'));
   put(repo, { '.lore/lore.json': JSON.stringify({ ...config, features: [{ name: 'Tides', words: 'tide' }] }) });
-  setup('write', repo, { checks: [], rules: ['try', 'small'], notes: 'docs/notes.md' });
+  setup('write', repo, { checks: [], rules: ['try', 'small', 'small'], notes: 'docs/notes.md' });
   const rules = text(repo, '.lore/rules.md'), after = JSON.parse(text(repo, '.lore/lore.json'));
   assert.match(rules, /all crabs\.\n- \*\*One thing per commit/);
   assert.strictEqual(rules.match(/Try it before/g).length, 1);
+  assert.strictEqual(rules.match(/One thing per commit/g).length, 1, 'chosen twice is written once');
   assert.deepStrictEqual([text(repo, 'CLAUDE.md'), text(repo, '.lore/flow.json'), text(repo, 'docs/notes.md')], [before, '{"mine":1}', 'mine']);
   assert.deepStrictEqual([after.name, after.features.length, after.setup.ask], ['Tide', 1, false]);
 });
