@@ -7,6 +7,8 @@ node bin/lore.js C:\path\to\project --open     # writes .lore/lore.html in the p
 node bin/lore.js <folder> --out page.html      # writes nothing in the project
 node bin/lore.js one two --out page.html          # several projects in one page, with a Projects tab
 node bin/lore.js --list projects.json --out page.html
+node bin/lore.js add C:\path\to\another        # puts a project on your own list, ~/.claude/lore/, and writes its page
+node bin/lore.js list | all --open | remove <name>
 npm run demo                                      # Tidepool, a made-up project, and its page
 npm test
 ```
@@ -28,12 +30,12 @@ Needs Node 20 and git, no packages. Names and addresses of people are not read. 
 | `flow.json` | the drawing of how a step is made: 4 to 10 steps and rows of items under it |
 | `measurements.tsv` | date, commit, measurement, value, note, with tabs between them |
 
-`demo/tidepool.js` has an example of each. The list of projects is `[{ "folder": "...", "settings": "..." }]`; `settings` is a folder that takes the place of the project's `.lore/`, so that nothing has to be written in it. `local/` here is left out of git: the author's own list and settings are in it.
+`demo/tidepool.js` has an example of each. The list of projects is `[{ "folder": "...", "settings": "..." }]`; `settings` is a folder that takes the place of the project's `.lore/`, so that nothing has to be written in it.
 
 ## Steps
 
 1. Done: the page on a made-up project, with nothing of a real one inside.
 2. Done: the page on two real projects; several projects in one page.
-3. The band above the chat: current step, last check, files not committed, a button to the page.
+3. Being tried: the band above the chat (current step, last check, files not committed, a button to the page). `bin/status.js` gives what it shows; the band itself is still a trial outside this repo.
 4. Setup, the factory commands and first rules.
 5. The GitHub page: a search for the name on GitHub, licence, pictures, install line. Published only on the author's word.
