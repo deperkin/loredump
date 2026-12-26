@@ -101,4 +101,4 @@ The guards read the words of a command. They catch a slip, not somebody who mean
 4. Done: setup, first rules, guards, and the commands check, save and security.
 5. Done: the dashboard, `/lore dash`.
 6. Done: the side panel for VS Code. `vscode/` holds it, `scripts/panel.js` packs and installs it.
-7. The GitHub page: a search for the name on GitHub, licence, pictures, install lines for both parts, and a way to donate (the author has a QR code; a link beside it for those who read on a phone). Published only on the author's word.
+7. Under way: the GitHub page. Pictures and the script of a video are made, in a made-up VS Code outside this folder. Still to do: a search for the name on GitHub, licence, pictures, install lines for both parts, and a way to donate (the author has a QR code; a link beside it for those who read on a phone). Published only on the author's word.
