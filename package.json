@@ -1,0 +1,11 @@
+{
+  "name": "history-plugin",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Working name. A map of a project's commits, its numbers and its way of working, in one HTML file.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/history.test.js",
+    "demo": "node demo/make-demo.js --again && node bin/history.js demo/tidepool"
+  }
+}

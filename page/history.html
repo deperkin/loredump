@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<!-- The history page; lib/build.js puts the data in. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Project history</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #191919; color: #efefef; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 14px; border-bottom: 1px solid #474747; }
+  h1 { font-size: 16px; margin: 0; }
+  button, input { font: inherit; color: inherit; background: #262626; border: 1px solid #474747; border-radius: 6px; padding: 4px 10px; }
+  #find { width: 220px; }
+  button { cursor: pointer; }
+  button:hover:enabled { background: #383838; }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 2px solid #338ced; outline-offset: 1px; }
+  .kind { display: inline-flex; gap: 6px; align-items: center; }
+  .kind[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+  .muted { color: #9c9c9c; }
+  .gap { flex: 1; }
+  main { flex: 1; min-height: 0; display: flex; }
+  #stage { flex: 1; min-width: 0; position: relative; overflow: hidden; }
+  #map { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; }
+  #map.drag { cursor: grabbing; }
+  #map [data-i], #map [data-cell], #map [data-row], #map [data-col] { cursor: pointer; }
+  #tip { position: absolute; pointer-events: none; max-width: 340px; background: #262626; border: 1px solid #474747; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  aside { width: 420px; overflow: auto; padding: 14px; border-left: 1px solid #474747; }
+  aside h2 { font-size: 17px; line-height: 1.35; margin: 0 0 10px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0 0 12px; }
+  dt { color: #9c9c9c; }
+  dd { margin: 0; }
+  .nav { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+  #more { overflow-wrap: anywhere; white-space: pre-wrap; }
+  aside h3 { font-size: 14px; margin: 14px 0 6px; }
+  aside ul { list-style: none; margin: 0 0 12px; padding: 0; font-size: 13px; }
+  #files li { display: flex; gap: 10px; justify-content: space-between; padding: 2px 0; border-bottom: 1px solid #303030; }
+  #files li span:first-child { overflow-wrap: anywhere; }
+  #files li span:last-child { white-space: nowrap; color: #9c9c9c; }
+  #list button { display: flex; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid #303030; border-radius: 0; padding: 6px 4px; }
+  #list svg { flex: none; margin-top: 1px; }
+  #back { margin-bottom: 10px; }
+  [hidden] { display: none !important; }
+  [role="tablist"] { display: flex; }
+  [role="tab"] { border-radius: 0; }
+  [role="tab"]:first-child { border-radius: 6px 0 0 6px; }
+  [role="tab"]:last-child, [role="tab"]:has(+ [hidden]) { border-radius: 0 6px 6px 0; }
+  [role="tab"][aria-selected="true"], #range [aria-pressed="true"] { background: #1757ac; border-color: #338ced; }
+  .tools { display: contents; }
+  #range { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  #range label { display: inline-flex; gap: 6px; align-items: center; }
+  input[type="datetime-local"] { color-scheme: dark; }
+  #numbers { flex: 1; min-width: 0; overflow: auto; padding: 14px; }
+  #numbers h2 { font-size: 16px; margin: 6px 0 2px; }
+  #numbers h2 + p { margin: 0 0 10px; }
+  .cardtop { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
+  .cardtop h3 { cursor: pointer; }
+  .cardtop button { flex: none; }
+  .cards.one { grid-template-columns: 1fr; margin: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 12px; align-items: start; margin-bottom: 22px; }
+  .card { position: relative; min-width: 0; border: 1px solid #474747; border-radius: 8px; padding: 12px 14px; }
+  .card h3 { font-size: 14px; margin: 0; }
+  .card p { margin: 0; font-size: 13px; }
+  .card .now { font-size: 26px; font-weight: 600; line-height: 1.3; }
+  .card svg { display: block; width: 100%; height: 170px; margin: 6px 0; cursor: pointer; }
+  .card .jump { padding: 0; border: 0; background: none; color: #84b9f3; text-align: left; text-decoration: underline; }
+  .card details { margin-top: 6px; font-size: 13px; }
+  .card summary { cursor: pointer; }
+  .card .rows { max-height: 220px; overflow: auto; }
+  .card table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .card th, .card td { text-align: left; padding: 3px 6px 3px 0; border-bottom: 1px solid #303030; vertical-align: top; }
+  .card th { font-weight: 400; color: #9c9c9c; }
+  .card .read { position: absolute; z-index: 1; pointer-events: none; width: 230px; background: #262626; border: 1px solid #474747; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  [role="tab"]:not(:first-child) { border-left: 0; }
+  #view-factory { flex: 1; min-width: 0; overflow: auto; padding: 14px; }
+  #view-factory h2 { font-size: 16px; margin: 6px 0 2px; }
+  #view-factory h2 + p { margin: 0 0 10px; }
+  #view-factory h2 .jump { font-weight: 400; }
+  .flow { overflow-x: auto; margin-bottom: 18px; }
+  .flow svg { display: block; width: 100%; min-width: 900px; max-width: 1240px; height: auto; }
+  .flow text { fill: #efefef; font-size: 13px; }
+  .flow .t { font-size: 15px; font-weight: 600; }
+  .flow .s { fill: #c4c4c4; }
+  .flow .l { fill: #9c9c9c; font-size: 12px; }
+  .flow rect { fill: #262626; stroke: #6b6b6b; stroke-width: 1.3; }
+  .flow .you { fill: #3a2216; stroke: #e76624; stroke-width: 1.8; }
+  .flow .guard { fill: #10251f; stroke: #00a888; stroke-dasharray: 6 4; }
+  .flow .out { fill: #152437; stroke: #338ced; }
+  .flow .later { fill: none; stroke-dasharray: 3 4; }
+  .flow path { fill: none; stroke: #9c9c9c; stroke-width: 1.6; }
+  .flow .back { stroke: #e76624; stroke-dasharray: 5 4; }
+  .rules { columns: 400px; column-gap: 12px; }
+  .rules .card { break-inside: avoid; margin-bottom: 12px; }
+  .rules ul { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; }
+  .rules li { padding: 5px 0; border-top: 1px solid #303030; overflow-wrap: anywhere; }
+  .rules li p { white-space: pre-wrap; margin-top: 4px; color: #c4c4c4; }
+  .rules .card details { margin: 0; }
+  .rules code { font: 12px Consolas, monospace; background: #303030; border-radius: 3px; padding: 0 3px; }
+  .rules .file { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Project history</h1>
+  <div role="tablist" aria-label="Views">
+    <button role="tab" id="tab-map" aria-controls="view-map" aria-selected="true">Commits</button><button role="tab" id="tab-numbers" aria-controls="numbers" aria-selected="false" tabindex="-1">Performance</button><button role="tab" id="tab-factory" aria-controls="view-factory" aria-selected="false" tabindex="-1">Factory</button>
+  </div>
+  <div id="range" role="group" aria-label="Dates shown" hidden>
+    <span id="presets"></span>
+    <label>From <input type="datetime-local" id="from"></label>
+    <label>To <input type="datetime-local" id="to"></label>
+    <span class="muted" id="rangesum" aria-live="polite"></span>
+  </div>
+  <div class="tools" id="maptools">
+  <span class="muted" id="sum"></span>
+  <span id="kinds" role="group" aria-label="Kinds shown"></span>
+  <span class="gap"></span>
+  <input id="find" type="search" placeholder="Find a word or a commit id" aria-label="Find commits">
+  <span class="muted" id="found" aria-live="polite"></span>
+  <button id="out" aria-label="Zoom out">−</button>
+  <button id="in" aria-label="Zoom in">+</button>
+  <button id="home">Whole map</button>
+  <button id="save">Save as SVG</button>
+  </div>
+</header>
+<div id="numbers" role="tabpanel" aria-labelledby="tab-numbers" hidden></div>
+<div id="view-factory" role="tabpanel" aria-labelledby="tab-factory" hidden></div>
+<main id="view-map" role="tabpanel" aria-labelledby="tab-map">
+  <div id="stage">
+    <svg id="map" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Map of commits: a row for each feature, a column for each version"></svg>
+    <div id="tip" hidden></div>
+  </div>
+  <aside id="panel" hidden>
+    <button id="back"></button>
+    <h2 id="title"></h2>
+    <dl id="facts"></dl>
+    <div id="group"><button id="enter">Zoom in to these commits</button> <button data-close>Close</button><h3 id="listname"></h3><ul id="list"></ul></div>
+    <div id="one">
+    <div class="nav">
+      <button data-go="pf">← in feature</button><button data-go="nf">in feature →</button>
+      <button data-go="pt">← in time</button><button data-go="nt">in time →</button>
+    </div>
+    <p id="more" class="muted"></p>
+    <button id="copy">Copy commit id</button> <button data-close>Close</button>
+    <h3 id="filesname"></h3>
+    <ul id="files"></ul>
+    </div>
+  </aside>
+</main>
+<script>
+const DATA = /*DATA*/null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// World sizes: a cell is one feature in one version.
+const CW = 540, CH = 200, PX = 620, PY = 250;
+const GUTTER = 214, TOP = 40; // the names at the left and the versions on top, in screen pixels
+const DETAIL = 0.33; // from this zoom on, single commits instead of one bubble a cell
+const COLOR = ['#338ced', '#e76624', '#9c9c9c', '#00a888', '#efefef'];
+const { rows, columns, kinds, features } = DATA;
+
+const commits = DATA.commits.map((c, i) => ({ i, id: c[0], date: c[1], row: c[2], col: c[3], kind: c[4], version: c[5], plain: c[6], more: c[7], links: c[8], files: c[9], subject: c[10], time: c[11], app: !!c[12], count: c[13] }));
+const cells = new Map();
+const lanes = rows.map(() => []);
+for (const c of commits) {
+  const key = c.row * 1000 + c.col;
+  if (!cells.has(key)) cells.set(key, { key, row: c.row, col: c.col, list: [] });
+  cells.get(key).list.push(c);
+  lanes[c.row].push(c);
+  c.text = (c.id + ' ' + c.plain + ' ' + c.subject + ' ' + c.more).toLowerCase();
+}
+for (const cell of cells.values()) {
+  const n = cell.list.length;
+  let s = 90;
+  while (Math.floor(CW / s) * Math.floor(CH / s) < n) s -= 1;
+  const across = Math.floor(CW / s), down = Math.ceil(n / across);
+  cell.x = cell.col * PX + CW / 2;
+  cell.y = cell.row * PY + CH / 2;
+  // Rows run to and fro, so that every arrow is short.
+  cell.list.forEach((c, k) => {
+    const r = Math.floor(k / across), q = k % across;
+    c.s = s;
+    c.cell = cell;
+    c.x = cell.x - (Math.min(n, across) - 1) * s / 2 + (r % 2 ? across - 1 - q : q) * s;
+    c.y = cell.y - (down - 1) * s / 2 + r * s;
+  });
+}
+lanes.forEach((l) => l.forEach((c, k) => { c.prev = l[k - 1]; c.next = l[k + 1]; }));
+const laneCells = rows.map((_, r) => [...cells.values()].filter((c) => c.row === r).sort((a, b) => a.col - b.col));
+
+const shown = new Set(kinds.map((_, k) => k));
+let words = '', view = { x: 0, y: 0, k: 0.1 }, selected = null, group = null, hits = [], hit = -1, W = 0, H = 0;
+const on = (c) => shown.has(c.kind) && (!words || c.text.includes(words));
+const X = (x) => GUTTER + (x - view.x) * view.k;
+const Y = (y) => TOP + (y - view.y) * view.k;
+const f = (n) => n.toFixed(1);
+
+function mark(kind, x, y, r, extra = '') {
+  const col = COLOR[kind];
+  if (kind === 2) return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="#191919" stroke="${col}" stroke-width="${f(Math.max(1.2, r * 0.18))}" ${extra}/>`;
+  if (kind === 3) return `<rect x="${f(x - r * 0.9)}" y="${f(y - r * 0.9)}" width="${f(r * 1.8)}" height="${f(r * 1.8)}" rx="${f(r * 0.3)}" fill="${col}" ${extra}/>`;
+  const ring = kind === 4 ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 1.45)}" fill="none" stroke="${col}" stroke-width="1.5"/>` : '';
+  return ring + `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${col}" ${extra}/>`;
+}
+
+/** An arrow between two circles, from edge to edge; curved when it leaves its cell. */
+function arrow(x1, y1, r1, x2, y2, r2, dim, curved, dashed) {
+  if (Math.max(x1, x2) < GUTTER || Math.min(x1, x2) > W || Math.max(y1, y2) < TOP || Math.min(y1, y2) > H) return '';
+  const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy);
+  if (d < r1 + r2 + 3) return '';
+  const look = `fill="none" stroke="#7a7a7a" stroke-width="1.3" marker-end="url(#head)"${dim ? ' opacity=".25"' : ''}${dashed ? ' stroke-dasharray="5 4"' : ''}`;
+  if (curved && Math.abs(dy) > 2 && dx > r1 + r2 + 8) {
+    const m = dx / 2;
+    return `<path d="M${f(x1 + r1)} ${f(y1)}C${f(x1 + r1 + m)} ${f(y1)} ${f(x2 - r2 - 2 - m)} ${f(y2)} ${f(x2 - r2 - 2)} ${f(y2)}" ${look}/>`;
+  }
+  const ux = dx / d, uy = dy / d;
+  return `<path d="M${f(x1 + ux * r1)} ${f(y1 + uy * r1)}L${f(x2 - ux * (r2 + 2))} ${f(y2 - uy * (r2 + 2))}" ${look}/>`;
+}
+
+function wrap(text, width, most) {
+  const max = Math.max(6, Math.floor(width / 6)), out = [];
+  let line = '';
+  for (const w of text.split(' ')) {
+    if (line && (line + ' ' + w).length > max) { out.push(line); line = w; } else line = line ? line + ' ' + w : w;
+  }
+  out.push(line);
+  if (out.length > most) { out.length = most; out[most - 1] = out[most - 1].slice(0, max - 1) + '…'; }
+  return out.map((l) => (l.length > max ? l.slice(0, max - 1) + '…' : l));
+}
+
+const dotR = (c) => Math.max(2.2, c.s * 0.17 * view.k);
+const bubbleR = (n) => Math.max(2.2, Math.min(105, 50 + Math.sqrt(n) * 7.5) * view.k);
+
+function draw() {
+  const k = view.k, detail = k >= DETAIL;
+  const lines = [], dots = [], names = [];
+  const seen = (x, y, m) => x > GUTTER - m && x < W + m && y > TOP - m && y < H + m;
+
+  rows.forEach((_, r) => {
+    const y = Y(r * PY - (PY - CH) / 2);
+    if (y > TOP && y < H) lines.push(`<path d="M${GUTTER} ${f(y)}H${W}" stroke="#303030"/>`);
+  });
+  columns.forEach((_, c) => {
+    const x = X(c * PX - (PX - CW) / 2);
+    if (x > GUTTER && x < W) lines.push(`<path d="M${f(x)} ${TOP}V${H}" stroke="#303030"/>`);
+  });
+
+  if (detail) {
+    for (const c of commits) {
+      const x = X(c.x), y = Y(c.y), r = dotR(c), lit = on(c);
+      if (c.next) lines.push(arrow(x, y, r, X(c.next.x), Y(c.next.y), dotR(c.next), !lit || !on(c.next), c.cell !== c.next.cell));
+      for (const p of c.links) lines.push(arrow(X(commits[p].x), Y(commits[p].y), dotR(commits[p]), x, y, r, !lit, true, true));
+      if (!seen(x, y, c.s * k)) continue;
+      const hitArea = `<circle cx="${f(x)}" cy="${f(y)}" r="${f(Math.max(r, Math.min(12, c.s * k * 0.48)))}" fill="transparent" data-i="${c.i}"/>`;
+      const halo = c === selected ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r + 6)}" fill="none" stroke="#fbb315" stroke-width="3"/>` : '';
+      dots.push(`<g${lit ? '' : ' opacity=".15"'}>${mark(c.kind, x, y, r)}${halo}${hitArea}</g>`);
+      const room = c.s * k;
+      if (room > 105 && lit) {
+        const most = Math.floor((room - r * 2 - 24) / 14);
+        wrap(c.plain, room - 12, most).forEach((l, n) => names.push(`<text x="${f(x)}" y="${f(y + r + 17 + n * 14)}" text-anchor="middle" font-size="11.5" fill="#efefef" stroke="#191919" stroke-width="3" paint-order="stroke">${esc(l)}</text>`));
+      }
+    }
+  } else {
+    const count = new Map();
+    for (const cell of cells.values()) count.set(cell, cell.list.filter(on));
+    const radius = (cell) => bubbleR(count.get(cell).length);
+    for (const list of laneCells) list.forEach((a, n) => {
+      const b = list[n + 1];
+      if (b) lines.push(arrow(X(a.x), Y(a.y), radius(a), X(b.x), Y(b.y), radius(b), !count.get(a).length || !count.get(b).length));
+    });
+    const drawn = new Set();
+    for (const c of commits) for (const p of c.links) {
+      const from = commits[p].cell, key = from.key + '>' + c.cell.key;
+      if (drawn.has(key)) continue;
+      drawn.add(key);
+      lines.push(arrow(X(from.x), Y(from.y), radius(from), X(c.cell.x), Y(c.cell.y), radius(c.cell), true, true, true));
+    }
+    for (const [cell, list] of count) {
+      const x = X(cell.x), y = Y(cell.y), r = radius(cell);
+      if (!seen(x, y, r)) continue;
+      // Hollow when nothing but notes and plans are in it.
+      const kind = list.some((c) => c.kind !== 2) ? 0 : 2;
+      const halo = group === cell ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r + 4)}" fill="none" stroke="#fbb315" stroke-width="2.5"/>` : '';
+      dots.push(`<g${list.length ? '' : ' opacity=".15"'}>${mark(kind, x, y, r)}${halo}<circle cx="${f(x)}" cy="${f(y)}" r="${f(Math.max(9, r))}" fill="transparent" data-cell="${cell.key}"/></g>`);
+      if (r > 11 && list.length) names.push(`<text x="${f(x)}" y="${f(y + 4)}" text-anchor="middle" font-size="12" font-weight="600" fill="#fff">${list.length}</text>`);
+    }
+  }
+
+  // The names stay in sight at the left and on top.
+  const head = [`<rect width="${GUTTER}" height="${H}" fill="#191919"/><rect width="${W}" height="${TOP}" fill="#191919"/><path d="M${GUTTER} ${H}V${TOP}H${W}" fill="none" stroke="#474747"/>`];
+  const left = [], over = [];
+  rows.forEach((name, r) => {
+    const y = Y(r * PY + CH / 2);
+    if (y > TOP + 6 && y < H - 2) left.push(`<text x="${GUTTER - 10}" y="${f(y + 4)}" text-anchor="end" font-size="${Math.max(9, Math.min(13, PY * k * 0.62)).toFixed(1)}" fill="${r < features ? '#efefef' : '#9c9c9c'}" data-row="${r}">${esc(name)}</text>`);
+  });
+  const step = Math.ceil(44 / (PX * k));
+  columns.forEach((name, c) => {
+    const x = X(c * PX + CW / 2);
+    if (c % step === 0 && x > GUTTER + 14 && x < W - 10) over.push(`<text x="${f(x)}" y="25" text-anchor="middle" font-size="12" fill="#efefef" data-col="${c}">${esc(name)}</text>`);
+  });
+
+  $('map').innerHTML = `<defs><marker id="head" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#9c9c9c"/></marker></defs><rect width="${W}" height="${H}" fill="#191919"/><g font-family="Segoe UI, system-ui, sans-serif">${lines.join('')}${dots.join('')}${names.join('')}${head.join('')}${left.join('')}${over.join('')}</g>`;
+}
+
+let queued = false;
+function redraw() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; draw(); });
+}
+
+const least = () => Math.min((W - GUTTER) / (columns.length * PX), (H - TOP) / (rows.length * PY));
+function whole() {
+  const k = least();
+  return { k, x: -(PX - CW) / 2 - ((W - GUTTER) / k - columns.length * PX) / 2, y: -(PY - CH) / 2 };
+}
+function around(x, y, k) { return { k, x: x - (W - GUTTER) / 2 / k, y: y - (H - TOP) / 2 / k }; }
+function fit(x, y, w, h) { return around(x, y, Math.min(6, (W - GUTTER) / w, (H - TOP) / h)); }
+
+let flight = 0;
+function fly(to) {
+  cancelAnimationFrame(flight);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { view = to; redraw(); return; }
+  const from = view, t0 = performance.now(), w = (W - GUTTER) / 2, h = (H - TOP) / 2;
+  const mid = (v) => [v.x + w / v.k, v.y + h / v.k];
+  const [ax, ay] = mid(from), [bx, by] = mid(to);
+  const tick = (now) => {
+    const t = Math.min(1, (now - t0) / 450), e = t * t * (3 - 2 * t);
+    view = t < 1 ? around(ax + (bx - ax) * e, ay + (by - ay) * e, from.k * (to.k / from.k) ** e) : to;
+    draw();
+    if (t < 1) flight = requestAnimationFrame(tick);
+  };
+  flight = requestAnimationFrame(tick);
+}
+function zoom(by, px = GUTTER + (W - GUTTER) / 2, py = TOP + (H - TOP) / 2) {
+  cancelAnimationFrame(flight);
+  const k = Math.max(least() * 0.8, Math.min(6, view.k * by));
+  const wx = view.x + (px - GUTTER) / view.k, wy = view.y + (py - TOP) / view.k;
+  view = { k, x: wx - (px - GUTTER) / k, y: wy - (py - TOP) / k };
+  redraw();
+}
+
+function resize() {
+  const b = $('stage').getBoundingClientRect();
+  W = Math.round(b.width);
+  H = Math.round(b.height);
+}
+
+/** Opens or closes the pane and keeps the whole map, or the clicked spot, in sight. */
+function pane(open, spot) {
+  const all = view.k <= least() * 1.02;
+  $('panel').hidden = !open;
+  $('panel').scrollTop = 0;
+  resize();
+  if (all) fly(whole());
+  else if (spot && X(spot.x) > W - 60) fly({ ...view, x: view.x + (X(spot.x) - W + 160) / view.k });
+}
+
+const factList = (facts) => facts.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('');
+const cellName = (cell) => `${rows[cell.row]}, ${columns[cell.col]}`;
+
+/** The pane of a bubble: its commits, each one to click. */
+function openGroup(cell, move = true) {
+  selected = null;
+  group = cell;
+  if (move) pane(true, cell);
+  const list = cell.list.filter(on), n = cell.list.length;
+  $('back').hidden = $('one').hidden = true;
+  $('group').hidden = false;
+  $('title').textContent = cellName(cell);
+  $('facts').innerHTML = factList([['Commits', n], ['From', cell.list[0].date], ['To', cell.list[n - 1].date], ...kinds.map((name, k) => [esc(name), cell.list.filter((c) => c.kind === k).length]).filter((x) => x[1])]);
+  $('listname').textContent = list.length === n ? 'Oldest first' : `${list.length} of ${n} match what is shown`;
+  $('list').innerHTML = list.map((c) => `<li><button data-open="${c.i}"><svg width="18" height="18" aria-label="${esc(kinds[c.kind])}">${mark(c.kind, 9, 9, 5.5)}</svg><span>${esc(c.plain)} <span class="muted">${c.date}</span></span></button></li>`).join('');
+  history.replaceState(null, '', location.pathname + location.search);
+  redraw();
+}
+
+function select(c, move = true) {
+  selected = c;
+  group = c && c.cell;
+  pane(!!c, move ? null : c);
+  history.replaceState(null, '', c ? '#' + c.id : location.pathname + location.search);
+  if (c) {
+    $('group').hidden = true;
+    $('back').hidden = $('one').hidden = false;
+    $('back').textContent = `← ${cellName(c.cell)}: ${c.cell.list.length} commits`;
+    $('title').textContent = c.plain;
+    const facts = [['Commit', c.id], ['Date', `${c.date} ${c.time}`], ['Version', c.version === 'not released yet' ? 'not released yet' : c.version || '–'], [c.row < features ? 'Feature' : 'Branch', rows[c.row].replace(/^Branch /, '')], ['Kind', kinds[c.kind]]];
+    if (c.subject !== c.plain) facts.push(['Own words', c.subject]);
+    $('facts').innerHTML = factList(facts);
+    $('more').textContent = c.more;
+    const sum = (k) => c.files.reduce((a, x) => a + (x[k] || 0), 0);
+    $('filesname').textContent = c.count ? `${c.count} file${c.count > 1 ? 's' : ''} changed, +${sum(1)} −${sum(2)} lines` : 'No files listed (a merge or an empty commit)';
+    $('files').innerHTML = c.files.map(([p, a, d]) => `<li><span>${esc(p)}</span><span>${a === null ? 'binary' : `+${a} −${d}`}</span></li>`).join('');
+    for (const b of document.querySelectorAll('[data-go]')) b.disabled = !target(b.dataset.go);
+    if (move) fly(around(c.x, c.y, Math.max(view.k, Math.min(6, 150 / c.s))));
+  }
+  redraw();
+}
+function target(go) {
+  const c = selected, inMain = c.i < DATA.main;
+  if (go === 'pf') return c.prev;
+  if (go === 'nf') return c.next;
+  const o = commits[c.i + (go === 'pt' ? -1 : 1)];
+  return o && (inMain ? o.i < DATA.main : o.row === c.row) ? o : undefined;
+}
+
+function tally() {
+  hits = words ? commits.filter(on) : [];
+  hit = -1;
+  $('found').textContent = words ? `${hits.length} found${hits.length ? ', Enter goes to the next' : ''}` : '';
+  if (group && !selected) openGroup(group, false);
+  redraw();
+}
+
+$('sum').textContent = `${DATA.main} commits, ${commits[0].date} to ${commits[DATA.main - 1].date}` + (commits.length > DATA.main ? `, and ${commits.length - DATA.main} on side branches` : '') + (DATA.left ? `; ${DATA.left} older ones are left out` : '');
+kinds.forEach((name, n) => {
+  const b = document.createElement('button');
+  b.className = 'kind';
+  b.style.marginRight = '6px';
+  b.setAttribute('aria-pressed', 'true');
+  b.innerHTML = `<svg width="18" height="18" aria-hidden="true">${mark(n, 9, 9, 5.5)}</svg>${esc(name)}`;
+  b.onclick = () => {
+    if (shown.has(n)) shown.delete(n); else shown.add(n);
+    b.setAttribute('aria-pressed', shown.has(n));
+    tally();
+  };
+  $('kinds').append(b);
+});
+
+const svg = $('map');
+let drag = null;
+svg.addEventListener('pointerdown', (e) => { if (e.button === 0) { cancelAnimationFrame(flight); drag = { x: e.clientX, y: e.clientY, view, moved: false, el: e.target }; } });
+addEventListener('pointermove', (e) => {
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (drag.moved || Math.hypot(dx, dy) > 4) {
+      drag.moved = true;
+      svg.classList.add('drag');
+      $('tip').hidden = true;
+      view = { k: view.k, x: drag.view.x - dx / view.k, y: drag.view.y - dy / view.k };
+      redraw();
+    }
+    return;
+  }
+  const d = svg.contains(e.target) ? e.target.dataset : {};
+  let html = '';
+  if (d.i) {
+    const c = commits[d.i];
+    html = `<b>${esc(c.plain)}</b><br><span class="muted">${c.date} ${c.time} · ${esc(rows[c.row])} · ${esc(kinds[c.kind])} · ${c.id}</span>`;
+  } else if (d.cell) {
+    const cell = cells.get(+d.cell), n = cell.list.length;
+    html = `<b>${esc(rows[cell.row])}, ${esc(columns[cell.col])}</b><br>${kinds.map((name, q) => [name, cell.list.filter((c) => c.kind === q).length]).filter((x) => x[1]).map((x) => `${x[1]} ${esc(x[0].toLowerCase())}`).join(', ')}<br><span class="muted">${cell.list[0].date} to ${cell.list[n - 1].date}. Click for the list.</span>`;
+  }
+  const tip = $('tip');
+  tip.hidden = !html;
+  if (html) {
+    tip.innerHTML = html;
+    const b = $('stage').getBoundingClientRect();
+    tip.style.left = Math.min(e.clientX - b.left + 14, W - tip.offsetWidth - 6) + 'px';
+    tip.style.top = Math.min(e.clientY - b.top + 14, H - tip.offsetHeight - 6) + 'px';
+  }
+});
+addEventListener('pointerup', () => {
+  const d = drag;
+  drag = null;
+  svg.classList.remove('drag');
+  if (!d || d.moved) return;
+  const at = d.el.dataset;
+  $('tip').hidden = true;
+  if (at.i) select(commits[at.i], false);
+  else if (at.cell) openGroup(cells.get(+at.cell));
+  else if (at.row) { const l = laneCells[at.row], a = l[0].x, b = l[l.length - 1].x; fly(fit((a + b) / 2, l[0].y, Math.min(b - a + PX, (W - GUTTER) / DETAIL), PY)); }
+  else if (at.col) fly(fit(at.col * PX + CW / 2, rows.length * PY / 2, PX, rows.length * PY));
+});
+addEventListener('pointercancel', () => { drag = null; svg.classList.remove('drag'); });
+svg.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const b = svg.getBoundingClientRect();
+  $('tip').hidden = true;
+  zoom(Math.exp(-Math.max(-150, Math.min(150, e.deltaY * (e.deltaMode ? 33 : 1))) * 0.0022), Math.max(GUTTER, e.clientX - b.left), Math.max(TOP, e.clientY - b.top));
+}, { passive: false });
+
+$('in').onclick = () => zoom(1.5);
+$('out').onclick = () => zoom(1 / 1.5);
+$('home').onclick = () => fly(whole());
+for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => select(null);
+$('enter').onclick = () => fly(fit(group.x, group.y, PX * 1.05, PY * 1.05));
+$('back').onclick = () => openGroup(selected.cell);
+$('list').onclick = (e) => { const b = e.target.closest('[data-open]'); if (b) select(commits[b.dataset.open]); };
+$('copy').onclick = () => navigator.clipboard.writeText(selected.id).then(() => { $('copy').textContent = 'Copied'; setTimeout(() => ($('copy').textContent = 'Copy commit id'), 1200); });
+$('save').onclick = () => {
+  const copy = svg.cloneNode(true);
+  copy.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  copy.setAttribute('width', W);
+  copy.setAttribute('height', H);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }));
+  a.download = 'commits.svg';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => select(target(b.dataset.go));
+$('find').oninput = (e) => { words = e.target.value.trim().toLowerCase(); tally(); };
+$('find').onkeydown = (e) => {
+  if (e.key !== 'Enter' || !hits.length) return;
+  hit = (hit + (e.shiftKey ? hits.length - 1 : 1) + (hit < 0 && e.shiftKey ? 1 : 0)) % hits.length;
+  select(hits[hit]);
+  $('found').textContent = `${hit + 1} of ${hits.length}`;
+};
+addEventListener('keydown', (e) => {
+  if ($('view-map').hidden || e.target.tagName === 'INPUT' || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.key === '+' || e.key === '=') zoom(1.5);
+  else if (e.key === '-') zoom(1 / 1.5);
+  else if (e.key === 'Home') fly(whole());
+  else if (e.key === 'Escape' && group) select(null);
+  else if (selected && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    const c = target(e.key === 'ArrowLeft' ? 'pf' : 'nf');
+    if (c) select(c);
+  }
+});
+addEventListener('resize', () => { if ($('view-map').hidden) return; resize(); redraw(); });
+
+resize();
+view = whole();
+draw();
+const start = commits.find((c) => c.id === location.hash.slice(1));
+if (start) select(start);
+
+// ---- The Performance tab: a chart for each number of lib/numbers.js ----
+
+const DAY = 86400000;
+const MINUTE = 1 / 1440;
+// Places in time are in days, a minute being the smallest step.
+const dayOf = (date, time = '00:00') => Date.parse(`${date}T${time}:00Z`) / DAY;
+const stamp = (at) => new Date(Math.round(at * 1440) * 60000).toISOString().slice(0, 16);
+const dateOf = (at) => stamp(at).slice(0, 10);
+const timeOf = (at) => stamp(at).slice(11);
+const when = (at) => stamp(at).replace('T', ' ');
+const inMain = commits.slice(0, DATA.main);
+// A commit's place in time, never before the commit it was built on.
+inMain.forEach((c, k) => { c.at = Math.max(dayOf(c.date, c.time), k ? inMain[k - 1].at : 0); });
+const FIRST = dayOf(inMain[0].date);
+const LAST = Math.max(inMain[inMain.length - 1].at, ...DATA.measures.flatMap((m) => m.points.map((p) => (p[2] ? dayOf(p[2]) : 0)))) + MINUTE;
+const range = { from: FIRST, to: LAST };
+
+// A number counted from git holds until the next commit that changes it (steps);
+// a measured one is a dot at the time of the commit it was built from, so that
+// the commits between two dots are the ones that can have changed it.
+const series = DATA.measures.map((m) => {
+  const points = m.points.map(([i, value, date, note]) => {
+    const c = inMain[i];
+    const at = c ? c.at : dayOf(date) + 0.5;
+    return { at, value, commit: c, date: c ? when(at) : date, note: note || '' };
+  }).sort((p, q) => p.at - q.at);
+  points.forEach((p, k) => {
+    const before = points[k - 1];
+    if (m.group === 'app' && before && before.commit && p.commit) p.since = inMain.slice(before.commit.i + 1, p.commit.i + 1).filter((c) => c.app);
+  });
+  return { ...m, points };
+});
+
+const number = (v) => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-US') : String(+v.toFixed(Math.abs(v) < 10 ? 2 : 1)));
+const withUnit = (v, unit) => number(v) + (unit ? ' ' + unit : '');
+const signed = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + number(Math.abs(v));
+
+function el(tag, props = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) if (k in e) e[k] = v; else e.setAttribute(k, v);
+  e.append(...children);
+  return e;
+}
+
+function ticks(low, high, parts = 3) {
+  const raw = (high - low) / parts, p = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((q) => q * p).find((q) => q >= raw);
+  const out = [];
+  for (let v = Math.floor(low / step + 1e-9) * step; ; v += step) { out.push(+v.toFixed(6)); if (v >= high - 1e-9) break; }
+  return out;
+}
+
+/** The points in the dates shown; a count also brings the value it came in with. */
+function within(m) {
+  const a = range.from, b = range.to;
+  const list = m.points.filter((p) => p.at >= a && p.at <= b);
+  if (m.group === 'git') {
+    const before = m.points.filter((p) => p.at < a).pop();
+    if (before) list.unshift({ ...before, at: a, carried: true });
+  }
+  return { list, a, b };
+}
+
+// How far a number strays between two measurements of the same build.
+const strays = (m, by, value) => Math.abs(by) <= (m.stray || 0) * Math.abs(value);
+
+function verdict(m, by, value) {
+  if (!by || !m.better) return '';
+  if (strays(m, by, value)) return ', no more than it strays by itself';
+  return (by > 0) === (m.better === 'up') ? ', better' : ', worse';
+}
+
+function openCommit(c) {
+  show('map');
+  select(c);
+}
+
+function card(m) {
+  const { list, a, b } = within(m);
+  const large = big === m.id;
+  const size = el('button', { className: 'size', textContent: large ? 'Restore' : 'Maximize', title: large ? 'Back to all graphs (Esc)' : 'Show this graph as large as the window' });
+  size.setAttribute('aria-label', `${size.textContent} ${m.name}`);
+  size.dataset.id = m.id;
+  const title = el('h3', { textContent: m.name });
+  size.onclick = title.onclick = () => enlarge(large ? null : m.id);
+  const box = el('section', { className: 'card' }, el('div', { className: 'cardtop' }, title, size));
+  const what = el('p', { className: 'muted', textContent: m.what });
+  if (!list.length) {
+    box.append(what, el('p', { textContent: m.points.length ? 'Nothing measured in these dates.' : 'Not measured yet.' }));
+    return box;
+  }
+  const first = list[0], end = list[list.length - 1], by = end.value - first.value;
+  box.append(el('div', { className: 'now', textContent: withUnit(end.value, m.unit) }));
+  // Past tenfold a percentage says nothing any more.
+  const share = first.value && Math.abs(by / first.value) < 10 ? ` (${signed((by / first.value) * 100)}%)` : '';
+  box.append(el('p', { textContent: list.length === 1 ? `One value, ${end.date}` : by ? `${signed(by)}${m.unit ? ' ' + m.unit : ''}${share} since ${first.carried ? when(a) : first.date}${verdict(m, by, first.value)}` : `The same as on ${first.carried ? when(a) : first.date}` }));
+
+  // The chart. Drawn in real pixels, so that its text keeps its size.
+  const w = Math.max(240, box.clientWidth || widthOfCard()), h = large ? Math.max(260, $('numbers').clientHeight - 250) : 170, L = 52, R = 12, T = 10, B = 24;
+  const values = list.map((p) => p.value);
+  let low = Math.min(...values), high = Math.max(...values);
+  if (low === high) { low -= Math.abs(low) * 0.1 || 1; high += Math.abs(high) * 0.1 || 1; }
+  // What only strays must not look like a leap.
+  const room = (m.stray || 0) * high * 4 - (high - low);
+  if (room > 0) { low -= room / 2; high += room / 2; }
+  if (low < (high - low) * 0.6) low = 0;
+  const ys = ticks(low, high, large ? Math.max(3, Math.round(h / 70)) : 3), y0 = ys[0], y1 = ys[ys.length - 1];
+  const x = (at) => L + ((at - a) / (b - a)) * (w - L - R), y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (h - T - B);
+  const steps = m.group === 'git';
+  let d = `M${f(x(first.at))} ${f(y(first.value))}`;
+  for (const p of list.slice(1)) d += steps ? `H${f(x(p.at))}V${f(y(p.value))}` : `L${f(x(p.at))} ${f(y(p.value))}`;
+  if (steps) d += `H${f(x(b))}`;
+  const grid = ys.map((v) => `<path d="M${L} ${f(y(v))}H${w - R}" stroke="#383838"/><text x="${L - 8}" y="${f(y(v) + 4)}" text-anchor="end">${number(v)}</text>`).join('');
+  // Whole days while there are enough of them, else hours or minutes.
+  const least = (b - a) / Math.max(2, Math.floor((w - L - R) / 86));
+  const every = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720].map((q) => q * MINUTE).find((q) => q >= least) || Math.ceil(least);
+  let dates = '';
+  for (let k = Math.ceil(a / every - 1e-6); k * every < b; k++) {
+    const at = x(k * every);
+    if (at < w - R - 30) dates += `<text x="${f(at)}" y="${h - 6}">${every >= 1 || timeOf(k * every) === '00:00' ? dateOf(k * every).slice(5) : timeOf(k * every)}</text><path d="M${f(at)} ${h - B}v4" stroke="#474747"/>`;
+  }
+  // Large, a step has its dot too, and a dot its value where that covers nothing.
+  const spots = (steps && !large ? [] : list.filter((p) => !p.carried)).map((p) => [x(p.at), y(p.value), number(p.value)]);
+  const placed = [];
+  const label = ([px, py, text], k) => {
+    const half = text.length * 3.5 + 3;
+    if (!large || px - half < L || px + half > w) return '';
+    // Below a low point, above any other, so that the line stays clear of it.
+    const low = [spots[k - 1], spots[k + 1]].every((q) => !q || q[1] <= py) && spots.length > 1;
+    for (const base of low ? [py + 18, py - 9] : [py - 9, py + 18]) {
+      const top = base - 11, foot = base + 3;
+      if (top < 0 || foot > h - B) continue;
+      if (spots.some(([qx, qy]) => Math.abs(qx - px) < half + 4 && qy > top - 4 && qy < foot + 4)) continue;
+      if (placed.some((q) => Math.abs(q.px - px) < half + q.half && q.top < foot && q.foot > top)) continue;
+      placed.push({ px, half, top, foot });
+      return `<text x="${f(px)}" y="${f(base)}" text-anchor="middle" font-size="11" fill="#e6e6e6">${text}</text>`;
+    }
+    return '';
+  };
+  const dots = spots.map((q, k) => `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="${steps ? 2.5 : 4}" fill="#338ced" stroke="#191919" stroke-width="${steps ? 1 : 2}"/>${label(q, k)}`).join('');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.style.height = h + 'px';
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('tabindex', '0');
+  svg.setAttribute('aria-label', `${m.name}, ${first.date} to ${end.date}: from ${withUnit(first.value, m.unit)} to ${withUnit(end.value, m.unit)}. Left and right arrows read the values, Enter opens the commit on the map.`);
+  svg.innerHTML = `<g font-size="11" fill="#9c9c9c">${grid}${dates}</g><path d="${d}" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${dots}<g class="at"></g><rect class="drag" y="${T}" height="${h - T - B}" width="0" fill="#338ced" opacity=".25"/>`;
+  const read = el('div', { className: 'read', hidden: true });
+  let near = null;
+  const point = (p) => {
+    near = p;
+    const g = svg.querySelector('.at');
+    read.hidden = !p;
+    if (!p) { g.innerHTML = ''; return; }
+    g.innerHTML = `<path d="M${f(x(p.at))} ${T}V${h - B}" stroke="#9c9c9c"/><circle cx="${f(x(p.at))}" cy="${f(y(p.value))}" r="5" fill="#338ced" stroke="#191919" stroke-width="2"/>`;
+    read.replaceChildren(el('b', { textContent: withUnit(p.value, m.unit) }), el('div', { textContent: p.commit ? p.commit.plain : 'Build of an unknown commit' }), el('div', { className: 'muted', textContent: [p.date, p.commit && p.commit.id, p.note].filter(Boolean).join(' · ') }));
+    if (p.since && p.since.length > 1) read.append(el('div', { className: 'muted', textContent: `${p.since.length} commits changed the app since the dot before:` }), ...p.since.slice(-6).reverse().map((c) => el('div', { className: 'muted', textContent: `${c.time} ${c.plain}` })));
+    const px = 14 + (x(p.at) / w) * svg.clientWidth;
+    read.style.left = (px > box.clientWidth / 2 ? Math.max(4, px - 244) : px + 12) + 'px';
+    read.style.top = svg.getBoundingClientRect().top - box.getBoundingClientRect().top + 6 + 'px';
+  };
+  const placeOf = (e) => {
+    const r = svg.getBoundingClientRect();
+    return Math.min(b, Math.max(a, a + (((e.clientX - r.left) * w / r.width - L) / (w - L - R)) * (b - a)));
+  };
+  // Drawn over with the mouse, a stretch of time fills every chart.
+  let pressed = null, dragged = false;
+  svg.onpointerdown = (e) => { if (e.button === 0 && e.pointerType === 'mouse') { pressed = { x: e.clientX, at: placeOf(e) }; dragged = false; svg.setPointerCapture(e.pointerId); } };
+  svg.onpointerup = (e) => {
+    const from = pressed;
+    pressed = null;
+    if (!from || !dragged) return;
+    const ends = [from.at, placeOf(e)].sort((p, q) => p - q);
+    range.from = Math.floor(ends[0] * 1440) / 1440;
+    range.to = Math.max(range.from + 5 * MINUTE, Math.ceil(ends[1] * 1440) / 1440);
+    numbers();
+  };
+  svg.onpointercancel = () => { pressed = null; dragged = false; svg.querySelector('.drag').setAttribute('width', 0); };
+  svg.onpointermove = (e) => {
+    const at = placeOf(e);
+    if (pressed && Math.abs(e.clientX - pressed.x) > 5) dragged = true;
+    if (pressed && dragged) {
+      const band = svg.querySelector('.drag'), ends = [x(pressed.at), x(at)].sort((p, q) => p - q);
+      band.setAttribute('x', ends[0]);
+      band.setAttribute('width', ends[1] - ends[0]);
+      return point(null);
+    }
+    // On steps the value that holds at the pointer; else the nearest dot.
+    point(steps ? list.filter((p) => p.at <= at).pop() || first : list.reduce((p, q) => (Math.abs(q.at - at) < Math.abs(p.at - at) ? q : p)));
+  };
+  svg.onpointerleave = () => point(null);
+  svg.onfocus = () => { if (svg.matches(':focus-visible')) point(end); };
+  svg.onblur = () => point(null);
+  svg.onclick = () => { if (!dragged && near && near.commit) openCommit(near.commit); };
+  svg.onkeydown = (e) => {
+    const n = list.indexOf(near);
+    if (e.key === 'ArrowLeft') point(list[Math.max(0, n - 1)]);
+    else if (e.key === 'ArrowRight') point(list[Math.min(list.length - 1, n + 1)]);
+    else if (e.key === 'Enter' && near && near.commit) openCommit(near.commit);
+    else return;
+    e.preventDefault();
+  };
+  box.append(svg, read);
+
+  // The commit after which it moved most.
+  let most = null;
+  list.forEach((p, k) => {
+    const change = k ? p.value - list[k - 1].value : 0;
+    if (k && p.commit && change && !strays(m, change, list[k - 1].value) && (!most || Math.abs(change) > Math.abs(most.change))) most = { p, change };
+  });
+  if (most && list.length > 2) {
+    const b2 = el('button', { className: 'jump', textContent: `${most.p.commit.plain} (${most.p.date})` });
+    b2.onclick = () => openCommit(most.p.commit);
+    box.append(el('p', {}, `Largest change, ${signed(most.change)}: `, b2));
+  }
+  box.append(what);
+
+  const rows = list.filter((p) => !p.carried).reverse();
+  const table = el('details', {}, el('summary', { textContent: `Table (${rows.length})` }));
+  table.ontoggle = () => {
+    if (!table.open || table.children.length > 1) return;
+    const body = el('tbody');
+    for (const p of rows) body.append(el('tr', {}, el('td', { textContent: p.date, style: 'white-space:nowrap' }), el('td', { textContent: number(p.value) }), el('td', { textContent: [p.commit ? `${p.commit.id} ${p.commit.plain}` : '', p.note].filter(Boolean).join(' · ') })));
+    table.append(el('div', { className: 'rows', tabIndex: 0 }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: 'Date' }), el('th', { textContent: m.unit || 'Value' }), el('th', { textContent: 'Commit' }))), body)));
+  };
+  box.append(table);
+  return box;
+}
+
+// The graph shown alone, as large as the window; null when all are shown.
+let big = null, wasAt = 0;
+function enlarge(id) {
+  const back = big;
+  if (id) wasAt = $('numbers').scrollTop;
+  big = id;
+  numbers();
+  $('numbers').scrollTop = id ? 0 : wasAt;
+  $('numbers').querySelector(`.size[data-id="${id || back}"]`).focus({ preventScroll: true });
+}
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && big && !$('numbers').hidden) enlarge(null); });
+
+function widthOfCard() {
+  const inner = $('numbers').clientWidth - 28, n = big ? 1 : Math.max(1, Math.floor((inner + 12) / 412));
+  return (inner - (n - 1) * 12) / n - 30;
+}
+
+const PRESETS = [['All', 0], ['Last 30 days', 30], ['Last 7 days', 7], ['Last 24 hours', 1]];
+const fromOf = (days) => (days ? Math.max(FIRST, LAST - days) : FIRST);
+function numbers() {
+  $('from').value = stamp(range.from);
+  $('to').value = stamp(range.to);
+  const n = inMain.filter((c) => c.at >= range.from && c.at <= range.to).length;
+  $('rangesum').textContent = `${n.toLocaleString('en-US')} commits`;
+  [...$('presets').children].forEach((b, k) => b.setAttribute('aria-pressed', range.to === LAST && range.from === fromOf(PRESETS[k][1])));
+  const group = (id, name, text) => [el('h2', { textContent: name }), el('p', { className: 'muted', textContent: text }), el('div', { className: 'cards' }, ...series.filter((m) => m.group === id).map(card))];
+  const top = $('numbers').scrollTop;
+  if (big) {
+    $('numbers').replaceChildren(el('div', { className: 'cards one' }, card(series.find((m) => m.id === big))));
+    return;
+  }
+  $('numbers').replaceChildren(
+    ...(series.some((m) => m.group === 'app') ? group('app', 'Measured in the app', 'Each dot stands at the time of the commit it was measured on. Drag over a chart to see a shorter time in all of them.') : []),
+    ...group('git', 'Counted from the code', 'Worked out again each time this page is written, back to the first commit.'),
+  );
+  $('numbers').scrollTop = top;
+}
+
+PRESETS.forEach(([name, days]) => {
+  const b = el('button', { textContent: name });
+  b.style.marginRight = '6px';
+  b.onclick = () => { range.from = fromOf(days); range.to = LAST; numbers(); };
+  $('presets').append(b);
+});
+for (const id of ['from', 'to']) {
+  $(id).min = stamp(FIRST);
+  $(id).max = stamp(LAST);
+  $(id).onchange = (e) => {
+    const v = e.target.value && dayOf(...e.target.value.slice(0, 16).split('T'));
+    // Half typed, or outside the project's days: the dates stay as they were.
+    if (v && v >= FIRST - MINUTE / 2 && v <= LAST + MINUTE / 2) {
+      range[id] = v;
+      if (range.from >= range.to) range[id === 'from' ? 'to' : 'from'] = id === 'from' ? v + 1 : v - 1;
+    }
+    numbers();
+  };
+}
+
+// ---- The Factory tab: how a step is made, and the rules as their files hold them ----
+
+/** The drawing, from .factory/flow.json: the steps as a loop, to the right above and back below. */
+function flowChart() {
+  const { flow, checks } = DATA.factory, { steps, strips, guard } = flow;
+  const text = (x, y, s, cls = 's', anchor = 'middle') => `<text x="${f(x)}" y="${f(y)}" class="${cls}" text-anchor="${anchor}">${esc(s)}</text>`;
+  const cols = Math.ceil(steps.length / 2), GAP = 46, BW = (1170 - GAP * (cols - 1)) / cols, BH = 124, TOPROW = 104, LOW = 322;
+  // Of an odd number the last one stands under the first, so that the loop closes.
+  const place = steps.map((_, i) => {
+    const col = i < cols ? i : i === steps.length - 1 ? 0 : 2 * cols - 1 - i;
+    return { x: 16 + col * (BW + GAP), y: i < cols ? TOPROW : LOW, low: i >= cols };
+  });
+  const go = (d, cls = '') => `<path d="${d}" class="${cls}" marker-end="url(#${cls ? 'fback' : 'fgo'})"/>`;
+  const names = [...new Set(checks.filter((c) => !c[1]).map((c) => c[0].replace(/^npm audit .*/, 'npm audit')))], slow = checks.filter((c) => c[1]).map((c) => c[0]);
+  const checkLines = [...wrap(names.join(' · ') || 'the checks of the project', BW - 33, 3), ...(slow.length ? [`with “all”: ${slow.join(', ')}`] : [])];
+  let out = `<rect x="16" y="8" width="1170" height="52" rx="8" class="guard"/>${text(601, 30, guard.name, 't')}${text(601, 49, guard.line)}`;
+  steps.forEach((s, i) => {
+    const { x, y, low } = place[i], mid = x + BW / 2, next = place[i + 1];
+    const lines = s.lines.flatMap((l) => (l === '{checks}' ? checkLines : [l]));
+    out += `<rect x="${f(x)}" y="${y}" width="${f(BW)}" height="${BH}" rx="8" class="${s.kind || ''}"/>${text(mid, y + 25, `${i + 1}  ${s.name}`, 't')}${lines.map((l, n) => text(mid, y + 48 + n * 18, l)).join('')}`;
+    if (!next) out += go(`M${f(mid)} ${y}V${TOPROW + BH + 3}`) + text(mid + 10, 278, flow.again, 'l', 'start');
+    else if (next.low !== low) out += go(`M${f(mid)} ${y + BH}V${next.y - 3}`);
+    else out += low ? go(`M${f(x)} ${y + 62}H${f(next.x + BW + 3)}`) : go(`M${f(x + BW)} ${y + 62}H${f(next.x - 3)}`);
+    if (!s.back) return;
+    const to = place[s.back - 1], from = mid - 60, end = to.x + BW / 2 + (low ? 0 : 60);
+    if (low && !to.low) out += go(`M${f(from)} ${y}V276H${f(end)}V${TOPROW + BH + 3}`, 'back') + text((from + end) / 2, 270, s.backLabel || '', 'l');
+    else if (low) out += go(`M${f(from)} ${y + BH}V${y + BH + 14}H${f(end)}V${y + BH + 3}`, 'back') + text((from + end) / 2, y + BH + 27, s.backLabel || '', 'l');
+    else out += go(`M${f(from)} ${y}V80H${f(end)}V${y - 3}`, 'back') + text((from + end) / 2, 75, s.backLabel || '', 'l');
+  });
+  strips.forEach((strip, r) => {
+    const y = 486 + r * 50;
+    out += text(16, y + 21, strip.name, 'l', 'start');
+    strip.items.forEach((item, n) => {
+      const x = 166 + n * 206;
+      out += `<rect x="${x}" y="${y}" width="190" height="34" rx="17" class="${item.kind || strip.kind || ''}"/>${text(x + 95, y + 22, item.name)}`;
+      if (item.then) out += go(`M${x + 190} ${y + 17}H${x + 203}`);
+    });
+  });
+  return `<svg viewBox="0 0 1202 ${486 + strips.length * 50}" role="img" aria-label="${esc(`How a step is made: ${steps.map((s) => s.name).join(', ')}, and back to the first.`)}">
+  <defs>${[['fgo', '#9c9c9c'], ['fback', '#e76624']].map(([id, c]) => `<marker id="${id}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8Z" style="fill:${c};stroke:none"/></marker>`).join('')}</defs>${out}</svg>`;
+}
+
+/** The few marks of Markdown that the rules use; everything else stays text. */
+function marked(s) {
+  return s.split(/(`[^`]+`)/).map((part) => (/^`[^`]+`$/.test(part) ? `<code>${esc(part.slice(1, -1))}</code>` : esc(part)
+    .replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1'))).join('').replace(/\*\*(.+?)\*\*/gs, '<b>$1</b>');
+}
+
+function factory() {
+  if ($('view-factory').childElementCount) return;
+  const { groups, read } = DATA.factory;
+  const item = ([short, rest]) => `<li>${rest ? `<details><summary>${marked(short)}</summary><p>${marked(rest)}</p></details>` : marked(short)}</li>`;
+  const flow = DATA.factory.flow;
+  const drawing = flow ? `<h2>How a step is made</h2><p class="muted">Orange is yours: nothing goes past it without you. Dashed orange goes back to an earlier step.</p>${flow.steps ? `<div class="flow" tabindex="0" role="group" aria-label="The drawing">${flowChart()}</div>` : `<p>${esc(flow.error)}</p>`}` : '';
+  $('view-factory').innerHTML = `${drawing}  <h2>The rules</h2><p class="muted">Read from their files on ${read}, when this page was last written. Change a rule in its file, not here. A rule with an arrow has more to read. <button class="jump" id="allrules">Open all</button></p>
+  <div class="rules">${groups.map((g) => `<section class="card"><h3>${esc(g.name)}${g.rules.length ? ` <span class="muted">${g.rules.length}</span>` : ''}</h3><p class="muted">${esc(g.about)}</p><p class="muted file">${esc(g.file)}</p>${g.error ? `<p>${esc(g.error)}</p>` : `<ul>${g.rules.map(item).join('')}</ul>`}</section>`).join('')}</div>`;
+  $('allrules').onclick = () => {
+    const open = $('allrules').textContent === 'Open all';
+    for (const d of $('view-factory').querySelectorAll('details')) d.open = open;
+    $('allrules').textContent = open ? 'Close all' : 'Open all';
+  };
+}
+
+const app = DATA.name;
+const TABS = {
+  map: { panel: 'view-map', tools: 'maptools', title: `${app}: history`, open: () => { resize(); redraw(); } },
+  numbers: { panel: 'numbers', tools: 'range', title: `${app}: performance`, hash: '#performance', open: numbers },
+  factory: { panel: 'view-factory', title: `${app}: the factory`, hash: '#factory', open: factory },
+};
+document.title = document.querySelector('h1').textContent = `${app}: history`;
+if (!DATA.measures.some((m) => m.group === 'app')) {
+  TABS.numbers.title = `${app}: numbers`;
+  $('tab-numbers').textContent = 'Numbers';
+}
+// A project without a drawing or rules has no Factory tab.
+if (!DATA.factory) {
+  delete TABS.factory;
+  $('tab-factory').hidden = true;
+}
+function show(tab) {
+  for (const [name, t] of Object.entries(TABS)) {
+    const on = name === tab;
+    $(t.panel).hidden = !on;
+    if (t.tools) $(t.tools).hidden = !on;
+    $('tab-' + name).setAttribute('aria-selected', on);
+    $('tab-' + name).tabIndex = on ? 0 : -1;
+  }
+  document.querySelector('h1').textContent = TABS[tab].title;
+  TABS[tab].open();
+  history.replaceState(null, '', TABS[tab].hash || (selected ? '#' + selected.id : location.pathname + location.search));
+}
+for (const name of Object.keys(TABS)) $('tab-' + name).onclick = () => show(name);
+document.querySelector('[role="tablist"]').onkeydown = (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  const names = Object.keys(TABS), now = names.findIndex((n) => !$(TABS[n].panel).hidden);
+  const next = names[(now + (e.key === 'ArrowRight' ? 1 : names.length - 1)) % names.length];
+  show(next);
+  $('tab-' + next).focus();
+};
+let later = 0;
+addEventListener('resize', () => { clearTimeout(later); later = setTimeout(() => { if (!$('numbers').hidden) numbers(); }, 150); });
+const opened = Object.keys(TABS).find((n) => TABS[n].hash && TABS[n].hash === location.hash);
+if (opened) show(opened);
+</script>
+</body>
+</html>
