@@ -1,30 +1,68 @@
 # Lore Dump
 
-A project's commits as a map, its numbers over time, and its way of working, in one HTML file that needs no network. For any git project. Private until the author publishes it.
+Your project's whole backstory on one page: its commits as a map, its numbers over time, and its way of working. For any git project. The page is one HTML file that needs no network.
+
+[**Watch the video** (2 min 44 s)](https://youtu.be/JFEqrNAspKk)
+
+![The map: one row for each feature, one column for each version, and the number of commits in each dot](docs/map.png)
+
+There are three parts. Use the first alone, or all of them:
+
+- **The page**, from the command line, for any git project.
+- **A plugin for Claude Code:** a band above the chat with the current step, the last check and the files not committed; a dashboard of all your projects; and rules and guards for a project, if you want them.
+- **A side panel for VS Code** with the same for all your projects.
+
+![VS Code with the side panel at the left and the band above the message box](docs/vs-code.png)
+
+The pictures and the video show Tidepool, a made-up project.
+
+## Install
+
+You need [Node](https://nodejs.org) 20 or newer and git. There are no other packages to install.
+
+**The plugin**, with a recent version of Claude Code, in a terminal:
 
 ```
-node scripts/lore.js C:\path\to\project --open     # writes .lore/lore.html in the project
-node scripts/lore.js <folder> --out page.html       # writes nothing in the project
-node scripts/lore.js one two --out page.html       # several projects in one page, with a Projects tab
-node scripts/lore.js --list projects.json --out page.html
-node scripts/lore.js add C:\path\to\another         # puts a project on your own list, ~/.claude/lore/, and writes its page
-node scripts/lore.js list | all --open | remove <name>
-npm run demo                                       # Tidepool, a made-up project, and its page
-npm test
-```
-
-Needs Node 20 and git, no packages. Names and addresses of people are not read. Commit messages, file names and rules are in the page: look through it before giving it to somebody.
-
-## In Claude Code
-
-The folder is also a Claude Code plugin. From a local copy, in a terminal:
-
-```
-claude plugin marketplace add C:\path\to\loredump
+claude plugin marketplace add deperkin/loredump
 claude plugin install loredump@loredump
 ```
 
-A band then stands above the chat: the current step, the last check, how many files are not committed, **Save** and **Open the lore**. Save shows only when there is something to save; it asks Claude to commit the work and never to push. `/lore` opens the page, `/lore add [folder]`, `/lore remove <name>` and `/lore list` keep the list of projects. `/lore dash` opens the dashboard.
+Start a new Claude Code session in your project and type `/lore`. To set up checks, rules and guards, type `/loredump:setup`.
+
+**The side panel for VS Code:** `/loredump:setup` offers it. By hand, see [below](#the-side-panel-for-vs-code).
+
+**The page alone**, without Claude Code:
+
+```
+git clone https://github.com/deperkin/loredump
+cd loredump
+node scripts/lore.js path/to/your/project --open
+```
+
+## The page
+
+![The Performance tab: measurements of the app, with a dot for each commit that was measured](docs/performance.png)
+
+![The Factory tab: a drawing of how a step is made](docs/factory.png)
+
+```
+node scripts/lore.js <folder> --open               # writes .lore/lore.html in the project
+node scripts/lore.js <folder> --out page.html      # writes nothing in the project
+node scripts/lore.js one two --out page.html       # several projects in one page, with a Projects tab
+node scripts/lore.js --list projects.json --out page.html
+node scripts/lore.js add <folder>                  # puts a project on your own list, ~/.claude/lore/, and writes its page
+node scripts/lore.js list | all --open | remove <name>
+npm run demo                                       # Tidepool, the made-up project, and its page
+npm test
+```
+
+Names and addresses of people are not read. **Commit messages, file names and rules are in the page: look through it before giving it to somebody.**
+
+## In Claude Code
+
+![The band: the step, the last check, the files not committed, and two buttons](docs/band.png)
+
+A band stands above the chat: the current step, the last check, how many files are not committed, **Save** and **Open the lore**. Save shows only when there is something to save; it asks Claude to commit the work and never to push. `/lore` opens the page, `/lore add [folder]`, `/lore remove <name>` and `/lore list` keep the list of projects. `/lore dash` opens the dashboard.
 
 | Setting | Holds |
 |---|---|
@@ -35,6 +73,8 @@ Without a step or a check the band shows the folder's name and the files. It ask
 
 ### The dashboard
 
+![The dashboard: what needs attention, the projects, the steps and what the sessions cost](docs/dashboard.png)
+
 `/lore dash` (or `node scripts/dash.js --open`) writes one page for all projects on the list: what needs attention (files not committed, a failed check, a step that waits for you), the steps with what is left, each project's last commit and check, and what the sessions cost per day, folder and model.
 
 The cost comes from the totals in Claude Code's own transcripts on this computer. Only numbers and folder names are taken over, nothing of what was said; `--no-cost` leaves it out. Claude Code deletes transcripts after about a month, so the numbers are kept in `~/.claude/lore/sessions.json`. That record in the transcripts is not documented and may change; without it the page has no cost part.
@@ -43,7 +83,7 @@ The cost comes from the totals in Claude Code's own transcripts on this computer
 
 An open book in the bar at the side: each project's step with what is done and left, its last check, how many files are not committed, and buttons for the dashboard and the lore. The step of the folder that is open stands in the bar at the foot. The pages open in your own browser.
 
-It is an extension beside the plugin, so it is put in separately. `/loredump:setup` offers it; by hand, in the plugin's folder:
+It is an extension beside the plugin, so it is put in separately. `/loredump:setup` offers it; by hand, in the plugin's folder or in a clone of this repository:
 
 ```
 node scripts/panel.js install     # packs it from these files and gives it to VS Code
@@ -93,12 +133,12 @@ The guards read the words of a command. They catch a slip, not somebody who mean
 
 `demo/tidepool.js` has an example of each. The list of projects is `[{ "folder": "...", "settings": "..." }]`; `settings` is a folder that takes the place of the project's `.lore/`, so that nothing has to be written in it.
 
-## Steps
+## Support
 
-1. Done: the page on a made-up project, with nothing of a real one inside.
-2. Done: the page on two real projects; several projects in one page.
-3. Done: the band above the chat and `/lore`. `scripts/status.js` gives what the band shows, `hooks/register.tsx` draws it.
-4. Done: setup, first rules, guards, and the commands check, save and security.
-5. Done: the dashboard, `/lore dash`.
-6. Done: the side panel for VS Code. `vscode/` holds it, `scripts/panel.js` packs and installs it.
-7. Under way: the GitHub page. Pictures are made, in a made-up VS Code outside this folder, and the video is public: https://youtu.be/JFEqrNAspKk. It names `github.com/deperkin/loredump` as the address. Still to do: a search for the name on GitHub, licence, pictures, install lines for both parts, and a way to donate (the author has a QR code; a link beside it for those who read on a phone). Published only on the author's word.
+Lore Dump is free. If it is of use to you, you can [give something through PayPal](https://www.paypal.com/qrcodes/managed/a056ac41-dc83-4fa1-b2a3-c94f1d8d84b1), or scan this:
+
+<img src="docs/donate-paypal.png" alt="QR code of the PayPal page" width="180">
+
+## Licence
+
+[MIT](LICENSE)

@@ -5,6 +5,8 @@
   "version": "0.0.0",
   "publisher": "deperkin",
   "private": true,
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/deperkin/loredump.git" },
   "engines": { "vscode": "^1.90.0" },
   "categories": ["Other"],
   "main": "./extension.js",

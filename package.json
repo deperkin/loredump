@@ -3,6 +3,8 @@
   "version": "0.1.2",
   "private": true,
   "description": "A map of a project's commits, its numbers and its way of working, in one HTML file.",
+  "license": "MIT",
+  "repository": "github:deperkin/loredump",
   "engines": { "node": ">=20" },
   "scripts": {
     "test": "node --test test/lore.test.js test/home.test.js test/setup.test.js test/undo.test.js test/dash.test.js test/panel.test.js",
