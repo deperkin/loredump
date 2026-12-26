@@ -5,6 +5,7 @@
 // no network. In the projects it only reads.
 //
 //   dash.js [--open] [--no-cost] [--state <folder>]
+//   dash.js --json [--state <folder>]   the same without the cost, for the side panel; writes nothing
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -86,11 +87,12 @@ function write(home, data) {
   return out;
 }
 
-if (require.main === module) {
+function main() {
   try {
-    const one = { type: 'string' }, { values } = parseArgs({ options: { open: { type: 'boolean' }, 'no-cost': { type: 'boolean' }, state: one, home: one, transcripts: one } });
+    const one = { type: 'string' }, { values } = parseArgs({ options: { open: { type: 'boolean' }, json: { type: 'boolean' }, 'no-cost': { type: 'boolean' }, state: one, home: one, transcripts: one } });
     const home = path.resolve(values.home || HOME);
-    const data = collect({ home, state: values.state || home, cost: !values['no-cost'], transcripts: values.transcripts });
+    const data = collect({ home, state: values.state || home, cost: !values['no-cost'] && !values.json, transcripts: values.transcripts });
+    if (values.json) return console.log(JSON.stringify(data));
     const out = write(home, data);
     console.log(`${data.projects.length} project${data.projects.length === 1 ? '' : 's'}${data.projects.length ? '' : ': add one with /lore add'}${data.cost?.waiting ? `, ${data.cost.waiting} older sessions not read yet; the next time goes on with them` : ''}\n${out}`);
     if (values.open) open(out);
@@ -99,5 +101,7 @@ if (require.main === module) {
     process.exitCode = 1;
   }
 }
+
+if (require.main === module) main();
 
 module.exports = { collect, costs, write };

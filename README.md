@@ -39,6 +39,19 @@ Without a step or a check the band shows the folder's name and the files. It ask
 
 The cost comes from the totals in Claude Code's own transcripts on this computer. Only numbers and folder names are taken over, nothing of what was said; `--no-cost` leaves it out. Claude Code deletes transcripts after about a month, so the numbers are kept in `~/.claude/lore/sessions.json`. That record in the transcripts is not documented and may change; without it the page has no cost part.
 
+### The side panel for VS Code
+
+An open book in the bar at the side: each project's step with what is done and left, its last check, how many files are not committed, and buttons for the dashboard and the lore. The step of the folder that is open stands in the bar at the foot. The pages open in your own browser.
+
+It is an extension beside the plugin, so it is put in separately. `/loredump:setup` offers it; by hand, in the plugin's folder:
+
+```
+node scripts/panel.js install     # packs it from these files and gives it to VS Code
+node scripts/panel.js remove
+```
+
+It needs the `code` command in the terminal (`--code code-insiders` for another editor). With a `stateFolder` of your own, add `--state <folder>`, or set `loredump.stateFolder` in VS Code. After an update of the plugin, install it again.
+
 ### Setting a project up
 
 `/loredump:setup` looks at the project, asks what you want, shows the files, and writes them after your yes. Until then the plugin only shows the band: no rules, no guards.
@@ -61,7 +74,7 @@ The guards read the words of a command. They catch a slip, not somebody who mean
 
 ### Taking it off the computer
 
-`/loredump:uninstall` undoes setup in every project where it ran on this computer, asks whether your list of projects, the page, the steps and the last checks may go too, and then removes the plugin. Your projects' own files and commits stay. By hand, after `/loredump:undo` in each project: `claude plugin uninstall loredump@loredump`, `claude plugin marketplace remove loredump`, and delete `~/.claude/lore/`.
+`/loredump:uninstall` undoes setup in every project where it ran on this computer, takes the side panel out of VS Code, asks whether your list of projects, the page, the steps and the last checks may go too, and then removes the plugin. Your projects' own files and commits stay. By hand, after `/loredump:undo` in each project: `node scripts/panel.js remove`, `claude plugin uninstall loredump@loredump`, `claude plugin marketplace remove loredump`, and delete `~/.claude/lore/`.
 
 ## Without any settings
 
@@ -87,5 +100,5 @@ The guards read the words of a command. They catch a slip, not somebody who mean
 3. Done: the band above the chat and `/lore`. `scripts/status.js` gives what the band shows, `hooks/register.tsx` draws it.
 4. Done: setup, first rules, guards, and the commands check, save and security.
 5. Done: the dashboard, `/lore dash`.
-6. The side panel for VS Code: each project's step, the last check, and buttons for the dashboard and the lore. This is a VS Code extension, a second thing to install beside the Claude Code plugin; setup offers to install it. The pages open in the person's default browser.
+6. Done: the side panel for VS Code. `vscode/` holds it, `scripts/panel.js` packs and installs it.
 7. The GitHub page: a search for the name on GitHub, licence, pictures, install lines for both parts, and a way to donate (the author has a QR code; a link beside it for those who read on a phone). Published only on the author's word.

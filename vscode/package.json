@@ -1,0 +1,36 @@
+{
+  "name": "loredump",
+  "displayName": "Lore Dump",
+  "description": "The step Claude is on in each of your projects, the last checks, and buttons for the dashboard and the lore.",
+  "version": "0.0.0",
+  "publisher": "deperkin",
+  "private": true,
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": true },
+    "virtualWorkspaces": true
+  },
+  "contributes": {
+    "viewsContainers": { "activitybar": [{ "id": "loredump", "title": "Lore Dump", "icon": "icon.svg" }] },
+    "views": { "loredump": [{ "type": "webview", "id": "loredump.panel", "name": "Your projects" }] },
+    "commands": [
+      { "command": "loredump.dashboard", "title": "Lore Dump: Open the dashboard" },
+      { "command": "loredump.lore", "title": "Lore Dump: Open the lore" },
+      { "command": "loredump.show", "title": "Lore Dump: Show the side panel" }
+    ],
+    "configuration": {
+      "title": "Lore Dump",
+      "properties": {
+        "loredump.stateFolder": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "The folder with current-step.json and checks/, the same as in the plugin's settings. Empty: ~/.claude/lore."
+        }
+      }
+    }
+  }
+}

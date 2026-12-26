@@ -15,15 +15,15 @@ const everything = (repo) => {
   return out;
 };
 
-test('undo leaves a project as it was, to the letter', () => {
-  const state = path.join(BOX, 'undo-state');
-  for (const [name, files] of Object.entries({
-    bare: { 'a.txt': 'a' },
-    agents2: { 'AGENTS.md': '- One.\n' },
-    claude: { 'CLAUDE.md': '# Mine\r\n\r\n- Rule.\r\n', 'docs/guide.md': 'g' },
-    both: { 'CLAUDE.md': '@AGENTS.md\n', 'AGENTS.md': '- One.\n' },
-    settings: { '.lore/lore.json': `${JSON.stringify({ checks: ['old'], features: [] }, null, 2)}\n`, 'docs/notes.md': 'mine' },
-  })) {
+const state = path.join(BOX, 'undo-state');
+for (const [name, files] of Object.entries({
+  bare: { 'a.txt': 'a' },
+  agents2: { 'AGENTS.md': '- One.\n' },
+  claude: { 'CLAUDE.md': '# Mine\r\n\r\n- Rule.\r\n', 'docs/guide.md': 'g' },
+  both: { 'CLAUDE.md': '@AGENTS.md\n', 'AGENTS.md': '- One.\n' },
+  settings: { '.lore/lore.json': `${JSON.stringify({ checks: ['old'], features: [] }, null, 2)}\n`, 'docs/notes.md': 'mine' },
+})) {
+  test(`undo leaves a project as it was, to the letter: ${name}`, () => {
     const repo = project(name, files), before = everything(repo);
     assert.strictEqual(setup('write', repo, ALL).code, 0);
     setup('write', repo, { ...ALL, rules: ['small'], ask: false }); // changed once, as people do
@@ -36,8 +36,8 @@ test('undo leaves a project as it was, to the letter', () => {
     assert.deepStrictEqual(everything(repo), before, name);
     assert.strictEqual(status(repo, { state }).check, null);
     if (isLong) assert.match(setup('undo', repo).text, /nothing to undo/);
-  }
-});
+  });
+}
 
 test('undo keeps what somebody changed or added', () => {
   const repo = project('changed', { 'CLAUDE.md': 'Top\n' });

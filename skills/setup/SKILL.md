@@ -35,4 +35,6 @@ Nothing is written before the person has seen it and said yes.
 
 6. **Run the checks once**: `node "${CLAUDE_PLUGIN_ROOT}/scripts/check.js" "<folder>" --state "${user_config.stateFolder}"`. A check that fails now was failing before, or its command is wrong: say which, and correct a wrong command in `.lore/lore.json`. Do not repair the project's code.
 
-7. **Tell the person** in a few lines: what is on, that the rules can be changed in `.lore/rules.md` at any time and are read from the next session on, and the commands: `/lore`, `/loredump:check`, `/loredump:save`, `/loredump:security`.
+7. **Offer the side panel**, once. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/panel.js" look`. When `editor` is false, or `installed` is the same as `version`, say nothing of it and go on. Else ask: put the side panel in VS Code, or a newer one in place of theirs? It shows each project's step and last check, with buttons for the dashboard and the lore, and it is a VS Code extension for all their projects, not only this one. After a yes: `node "${CLAUDE_PLUGIN_ROOT}/scripts/panel.js" install --state "${user_config.stateFolder}"`.
+
+8. **Tell the person** in a few lines: what is on, that the rules can be changed in `.lore/rules.md` at any time and are read from the next session on, and the commands: `/lore`, `/loredump:check`, `/loredump:save`, `/loredump:security`.
