@@ -18,6 +18,7 @@ const HELP = `/lore                 write the page of your projects and open it
 /lore dash            how they all stand now, and what the sessions cost
 /loredump:setup       checks, rules and guards for this project; /loredump:undo takes them back
 /loredump:check       run the checks; /loredump:save and /loredump:security go with it
+/loredump:measure     how fast and how large the app is, with the computer's own noise kept out
 /loredump:uninstall   take everything back, in all projects, and remove the plugin`
 
 const status = atom({ plugin: 'loredump', key: 'status' } as const, null)
