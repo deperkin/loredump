@@ -51,7 +51,7 @@ function takeBack(root, home, state) {
 }
 
 // What the plugin itself keeps in its folder. Anything else there, such as settings, is the person's.
-const OWN = ['projects.json', 'lore.html', 'dashboard.html', 'sessions.json', 'current-step.json', 'checks'];
+const OWN = ['projects.json', 'lore.html', 'dashboard.html', 'sessions.json', 'current-step.json', 'checks', 'cache'];
 
 function uninstallShow(home) {
   const all = setups(home);

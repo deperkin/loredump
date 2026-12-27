@@ -21,21 +21,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs } = require('node:util');
 const { build, page } = require('../lib/build.js');
+const { buildAll } = require('../lib/side-by-side.js');
+const { tidyCache } = require('../lib/cache.js');
 const { open } = require('../lib/open.js');
 const { HOME, listFile, pageFile, readList, add, remove } = require('../lib/home.js');
 
 /** Reads the projects and writes their page. One that cannot be read is named and left out. */
-function write(wanted, out, max) {
-  const read = [];
-  for (const p of wanted) {
-    try {
-      read.push(build(p.folder, { max, settings: p.settings }).data);
-    } catch (e) {
-      if (wanted.length === 1) throw e;
-      console.log(`LEFT OUT ${p.folder}: ${e.message}`);
-      process.exitCode = 1;
-    }
-  }
+async function write(wanted, out, max, cache) {
+  const read = [], answers = wanted.length === 1 ? [build(wanted[0].folder, { max, cache, settings: wanted[0].settings })] : await buildAll(wanted, { max, cache });
+  answers.forEach(({ data, error }, i) => {
+    if (data) return read.push(data);
+    console.log(`LEFT OUT ${wanted[i].folder}: ${error}`);
+    process.exitCode = 1;
+  });
+  if (cache) tidyCache(cache, answers.filter((a) => a.repo).map((a) => a.repo));
   if (!read.length) throw new Error('None of the projects could be read.');
   fs.writeFileSync(out, page(read));
   for (const data of read) {
@@ -45,7 +44,7 @@ function write(wanted, out, max) {
   console.log(out);
 }
 
-function main() {
+async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: { out: { type: 'string' }, list: { type: 'string' }, home: { type: 'string', default: HOME }, max: { type: 'string', default: '5000' }, open: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } },
@@ -54,7 +53,7 @@ function main() {
   const max = Number(values.max), home = path.resolve(values.home);
   if (!Number.isInteger(max) || max < 1) throw new Error('--max needs a whole number above 0.');
   const [command, ...rest] = positionals;
-  let wanted, out = values.out && path.resolve(values.out);
+  let wanted, cache, out = values.out && path.resolve(values.out);
 
   if (['add', 'remove', 'list', 'all'].includes(command)) {
     if (/add|remove/.test(command) && !rest.length) throw new Error(`Which project? lore.js ${command} <folder>`);
@@ -73,6 +72,7 @@ function main() {
       throw new Error('The list is empty. Add a project: lore.js add <folder>');
     }
     out ||= pageFile(home);
+    cache = path.join(home, 'cache');
   } else if (values.list) {
     wanted = readList(path.resolve(values.list));
     if (!wanted.length) throw new Error(`There are no projects in ${values.list}.`);
@@ -86,13 +86,11 @@ function main() {
     if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, 'lore.html\n');
     out = path.join(dir, 'lore.html');
   }
-  write(wanted, out, max);
+  await write(wanted, out, max, cache);
   if (values.open) open(out);
 }
 
-try {
-  main();
-} catch (e) {
+main().catch((e) => {
   console.error(e.message);
   process.exitCode = 1;
-}
+});

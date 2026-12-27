@@ -48,6 +48,9 @@ function checkLine(check: NonNullable<Status['check']>) {
   return { text: `check passed${old}`, color: check.old ? 'warning' : 'success' }
 }
 
+/** Green once the work is safe: the step is saved, or its words say that a /clear is fine. */
+const isSafe = (step: NonNullable<Status['step']>) => step.saved || /\bok to (?:do a )?\/?clear\b/i.test(step.phase)
+
 const GUARDED = new Set(['Bash', 'PowerShell', 'Edit', 'Write', 'NotebookEdit'])
 
 let asking: Promise<void> | null = null
@@ -191,7 +194,7 @@ export const register: Register = (on, options) => {
         <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
           <Text bold wrap="truncate-end">{step ? `${step.project}: ${step.title}` : now.name}</Text>
           <Box columnGap={2} flexWrap="nowrap" overflow="hidden">
-            {step?.phase ? <Box flexShrink={1} minWidth={0}><Text dimColor wrap="truncate-end">{step.phase}</Text></Box> : null}
+            {step?.phase ? <Box flexShrink={1} minWidth={0}><Text color={isSafe(step) ? 'success' : undefined} dimColor={!isSafe(step)} wrap="truncate-end">{step.phase}</Text></Box> : null}
             {check ? <Box flexShrink={0}><Text color={check.color}>{check.text}</Text></Box> : null}
             <Box flexShrink={0}><Text color={changed ? 'warning' : undefined}>{files}</Text></Box>
           </Box>

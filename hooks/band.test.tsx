@@ -47,6 +47,20 @@ test('shows step, check and files on every surface', async ($, on) => {
   expect(seen.ran.join(' ; ')).toMatch(/status\.js C:\/dev\/tidepool --project Tidepool/)
 })
 
+test('the phase is green when the step is saved and a /clear is fine', async ($, on) => {
+  const phase = 'Saved — OK to /clear'
+  engine(on, { ...BUSY, step: { ...BUSY.step, phase, saved: true } })
+  const ui = await band($)
+  expect((await ui.find({ type: 'Text', text: /OK to/ }))?.props.color).toBe('success')
+  await ui.unmount()
+})
+
+test('the phase is not green while the work goes on', async ($, on) => {
+  engine(on, BUSY)
+  const ui = await band($)
+  expect((await ui.find({ type: 'Text', text: /^Testing$/ }))?.props.color).toBeUndefined()
+})
+
 test('without steps and checks: the folder, and no Save when all is committed', async ($, on) => {
   engine(on, QUIET)
   const ui = await band($)

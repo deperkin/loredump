@@ -62,14 +62,14 @@ Names and addresses of people are not read. **Commit messages, file names and ru
 
 ![The band: the step, the last check, the files not committed, and two buttons](docs/band.png)
 
-A band stands above the chat: the current step, the last check, how many files are not committed, **Save** and **Open the lore**. Save shows only when there is something to save; it asks Claude to commit the work and never to push. `/lore` opens the page, `/lore add [folder]`, `/lore remove <name>` and `/lore list` keep the list of projects. `/lore dash` opens the dashboard.
+A band stands above the chat: the current step, the last check, how many files are not committed, **Save** and **Open the lore**. Save shows only when there is something to save; it asks Claude to commit the work and never to push. `/lore` opens the page, `/lore add [folder]`, `/lore remove <name>` and `/lore list` keep the list of projects. The first time a long history can take a while; what was read is kept in `~/.claude/lore/cache`, so after that only new commits are read. `/lore dash` opens the dashboard.
 
 | Setting | Holds |
 |---|---|
 | `saveCommand` | what Save does: a slash command of your own, or words for Claude |
 | `stateFolder` | the folder with `current-step.json` and `checks/`; `~/.claude/lore` when empty |
 
-Without a step or a check the band shows the folder's name and the files. It asks again every 20 seconds and after each answer.
+Without a step or a check the band shows the folder's name and the files. It asks again every 20 seconds and after each answer. The step's line turns green when the step is saved.
 
 ### The dashboard
 

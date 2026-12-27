@@ -51,6 +51,38 @@ test('projects are added to the page and taken off it', () => {
   assert.ok(fs.existsSync(path.join(two, 'src', 'a.js')), 'the project itself is not touched');
 });
 
+test('what was read is kept, and is right after each change', () => {
+  const box = path.join(home, 'cache'), one = project('kept'), two = project('kept-too');
+  const page = () => fs.readFileSync(path.join(home, 'lore.html'), 'utf8').replace(/"read":"[^"]*"/g, '');
+  const fresh = () => { fs.rmSync(box, { recursive: true, force: true }); assert.strictEqual(lore('all').code, 0); return page(); };
+  const isRight = (why) => { assert.strictEqual(lore('all').code, 0); const kept = page(); assert.strictEqual(kept, fresh(), why); };
+  assert.strictEqual(lore('add', one, two).code, 0);
+  assert.strictEqual(fs.readdirSync(box).length, 4);
+  isRight('nothing changed');
+  fs.writeFileSync(path.join(one, 'src', 'a.test.js'), "test('a', () => {});\n");
+  git(one, 'add', '-A');
+  git(one, 'commit', '-q', '-m', 'A test');
+  assert.strictEqual(lore('all').code, 0);
+  assert.match(page(), /A test/, 'a new commit is seen');
+  isRight('a commit');
+  git(one, 'tag', 'v1.0.0');
+  isRight('a tag');
+  git(one, 'checkout', '-q', '-b', 'side');
+  git(one, 'commit', '-q', '--allow-empty', '-m', 'On the side');
+  isRight('a branch');
+  fs.writeFileSync(path.join(one, '.gitattributes'), '*.js binary\n');
+  isRight('attributes');
+  fs.mkdirSync(path.join(one, '.lore'));
+  fs.writeFileSync(path.join(one, '.lore', 'lore.json'), '{ "name": "Other name" }');
+  assert.strictEqual(lore('all').code, 0);
+  assert.match(page(), /Other name/, 'a setting is seen');
+  for (const f of fs.readdirSync(box)) fs.writeFileSync(path.join(box, f), '{ "cut');
+  isRight('files that were cut off');
+  assert.strictEqual(lore('remove', 'kept').code, 0);
+  assert.deepStrictEqual(fs.readdirSync(box).filter((f) => !f.startsWith('kept-too')), [], 'nothing stays of a project taken off');
+  lore('remove', 'kept-too');
+});
+
 test('the band’s line: step, check, files not committed', () => {
   const repo = project('band'), state = path.join(BOX, 'state');
   assert.deepStrictEqual(status(repo, { state }), { name: 'band', step: null, check: null, changed: 0, setup: null });
