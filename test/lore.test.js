@@ -10,6 +10,7 @@ const { build, page } = require('../lib/build.js');
 const { tidy, kind, sortFeatures, sortVersions, versionLines } = require('../lib/sort.js');
 const { isCode, isTest, ONE_TEST } = require('../lib/numbers.js');
 const { split, bullets, section } = require('../lib/factory.js');
+const { effect, turn, limitOf, lately } = require('../lib/impact.js');
 
 const BOX = fs.mkdtempSync(path.join(os.tmpdir(), 'lore-test-'));
 test.after(() => fs.rmSync(BOX, { recursive: true, force: true }));
@@ -100,6 +101,55 @@ test('without settings: name, months, folders, no factory; and no text can break
   const json = html.split('class="project">')[1].split('</script>')[0];
   assert.deepStrictEqual(JSON.parse(json), JSON.parse(JSON.stringify(data)));
   assert.ok(!html.includes('t@example.com'), 'no address of a person');
+  assert.ok(html.includes('function effect(') && !html.includes('module.exports') && !html.includes('/*IMPACT*/'), 'the page judges by itself');
+});
+
+test('did it help: better, worse, the same, and what cannot be said', () => {
+  const m = (values, more = {}, every = 10) => ({ group: 'app', better: 'down', points: values.map((value, k) => ({ at: k * every, value })), ...more });
+  const state = (x, from, to) => effect(x, from, to).state;
+  assert.strictEqual(state(m([10, 8]), 5, 20), 'better');
+  assert.strictEqual(state(m([10, 8], { better: 'up' }), 5, 20), 'worse');
+  assert.strictEqual(state(m([10, 8], { better: '' }), 5, 20), 'moved');
+  assert.strictEqual(state(m([10, 9.8]), 5, 20), 'same', 'less than 3%');
+  assert.strictEqual(state(m([10, 9.8], { stray: 0.01 }), 5, 20), 'better', 'it says itself how much it moves');
+  assert.strictEqual(state(m([10, 8]), 15, 20), 'old');
+  assert.strictEqual(state(m([10]), 0, 20), 'first');
+  assert.strictEqual(state(m([]), 0, 20), 'none');
+  // Without one from before the dates, the first in them stands for it.
+  assert.strictEqual(effect(m([10, 9, 5]), 0, 30).before.value, 10);
+  assert.strictEqual(state(m([0, 3], { better: 'up' }), 5, 20), 'better', 'from nothing');
+  // Counted in the code: exact, and it holds until it changes.
+  assert.strictEqual(state(m([500, 501], { group: 'git', better: 'up' }), 5, 20), 'better');
+  assert.strictEqual(state(m([500, 501], { group: 'git', better: 'up' }), 15, 20), 'same');
+});
+
+test('one odd run does not decide, and is not taken for the change', () => {
+  const at = (values) => ({ group: 'app', better: 'down', points: values.map((value, k) => ({ at: k * 0.01, value })) });
+  const quiet = [60, 61, 60, 62, 61, 60, 61, 60, 62, 61], from = 0.095;
+  assert.strictEqual(effect(at([...quiet, 61, 60, 90, 61, 60]), from, 1).state, 'same');
+  const slower = at([...quiet, 61, 60, 90, 61, 60, 70, 71, 70, 72, 71]), e = effect(slower, from, 1);
+  assert.strictEqual(e.state, 'worse');
+  assert.strictEqual(turn(slower, e, from, 1).point.at, 15 * 0.01, 'where it stayed higher, not where it leapt');
+  const creeping = at(Array.from({ length: 40 }, (_, k) => 100 + k));
+  assert.strictEqual(turn(creeping, effect(creeping, from, 1), from, 1), null, 'little by little');
+  // How much it moves is taken from measurements close together; over months a step is a real change.
+  assert.ok(limitOf(slower) < 0.05, `${limitOf(slower)}`);
+  assert.strictEqual(limitOf({ group: 'app', points: Array.from({ length: 20 }, (_, k) => ({ at: k * 30, value: k % 2 ? 10 : 20 })) }), 0.05);
+});
+
+test('the list of projects says how the measured ones went', () => {
+  const rows = [['a', '2025-01-01'], ['b', '2025-02-20']].map(([id, date]) => [id, date, 0, 0, 0, '', '', '', [], [], '', '12:00']);
+  const start = { id: 'start', group: 'app', better: 'down', points: [[0, 10, '2025-01-01'], [1, 5, '2025-02-20']] };
+  assert.deepStrictEqual(lately([start, { ...start, better: 'up' }], rows, 30), { days: 30, better: 1, worse: 1, same: 0 });
+  assert.strictEqual(lately([{ ...start, points: [] }], rows, 30), null);
+});
+
+test('fixes in 100 commits, and test code for 100 lines', () => {
+  const repo = project('safe', Array.from({ length: 24 }, (_, i) => [i % 4 ? `Part ${i}` : `Fix part ${i}`, { 'src/a.js': 'x\n'.repeat(i + 1), 'tests/a.test.js': 'y\n'.repeat(12) }]));
+  const { measures } = build(repo).data, of = (id) => measures.find((m) => m.id === id);
+  assert.deepStrictEqual(of('fixes').points[0], [19, 25]);
+  assert.strictEqual(last({ measures }, 'ratio'), 50);
+  assert.strictEqual(build(project('young', [['Fix a', { 'a.js': '1\n' }]])).data.measures.some((m) => m.id === 'fixes'), false, 'too few to say');
 });
 
 test('a branch and a measurement that are not there are named', () => {

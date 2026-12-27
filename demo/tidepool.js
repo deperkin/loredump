@@ -236,7 +236,7 @@ exports.config = {
     start: { name: 'Start until the tide shows', unit: 's', better: 'down', stray: 0.03, what: 'The average of five starts, after a first one that does not count.' },
     scroll: { name: 'Scroll the week', unit: 'ms', better: 'down', stray: 0.05, what: 'The slowest picture while the week strip moves. Above 16 it can be seen.' },
     memory: { name: 'Memory at rest', unit: 'MB', better: 'down', stray: 0.03, what: 'With the map open and nobody touching it.' },
-    size: { name: 'Size of the download', unit: 'MB', better: 'down', what: 'What a phone has to fetch.' },
+    size: { name: 'Size of the download', unit: 'MB', better: 'down', stray: 0.01, what: 'What a phone has to fetch.' },
   },
   checks: ['types', 'lint', 'tests', 'secret scan', { name: 'on a real phone', slow: true }],
   rules: [
