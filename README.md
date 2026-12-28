@@ -2,7 +2,7 @@
 
 Your project's whole backstory on one page: its commits as a map, its numbers over time, and its way of working. For any git project. The page is one HTML file that needs no network.
 
-[**Watch the video** (2 min 44 s)](https://youtu.be/JFEqrNAspKk)
+**Watch:** [the whole of it](https://youtu.be/JFEqrNAspKk) (2 min 44 s) · [is my app getting better or worse?](https://youtu.be/Il1uaihR_Zw) (1 min 14 s)
 
 ![The map: one row for each feature, one column for each version, and the number of commits in each dot](docs/map.png)
 
@@ -14,7 +14,7 @@ There are three parts. Use the first alone, or all of them:
 
 ![VS Code with the side panel at the left and the band above the message box](docs/vs-code.png)
 
-The pictures and the video show Tidepool, a made-up project.
+The pictures and the videos show Tidepool, a made-up project.
 
 ## Install
 
@@ -44,6 +44,10 @@ node scripts/lore.js path/to/your/project --open
 ![The Performance tab: measurements of the app, each with a sign that says better, worse or the same](docs/performance.png)
 
 **Performance** has a graph for every number. A measurement is a dot; the line is the middle of the last five, so that one odd run does not bend it, and the band around it is how far the number moves by itself. The last dot is green when the number got better in the time shown, and red when it got worse. Under them stands what git alone can tell: lines of code and tests, the files changed most, commits per week by kind, lines added and removed, how long it takes to a new version, and how long your checks take. Drag over a graph to see a shorter time in all of them; click to open the commit.
+
+![One graph made large: the start falls from 1.7 to 1.2 seconds, and one odd run of 2.46 does not bend the line](docs/graph.png)
+
+![How the work goes: commits per week by kind, lines added and removed, and the days to a new version](docs/work.png)
 
 ![The Summary tab: what got better or worse in the last 30 days, with the graphs of it](docs/summary.png)
 
