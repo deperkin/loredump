@@ -115,6 +115,8 @@ test('check runs the checks and keeps the result for the band', () => {
   assert.strictEqual(first.code, 1);
   assert.match(first.text, /ok {6}good[\s\S]*FAILED {2}bad[\s\S]* 42\n[\s\S]*Not run: long\n1 of 2 checks failed/);
   assert.deepStrictEqual(status(repo, { state }).check.failed, ['bad']);
+  const times = () => fs.readdirSync(path.join(state, 'checks')).filter((f) => f.endsWith('.times.tsv')).flatMap((f) => fs.readFileSync(path.join(state, 'checks', f), 'utf8').trim().split('\n').map((l) => l.split('\t')[1]));
+  assert.deepStrictEqual(times(), ['good'], 'one that failed may have ended early');
   assert.strictEqual(node('check.js', ['--only', 'long', '--state', state], repo).code, 0);
   assert.deepStrictEqual(status(repo, { state }).check.failed, ['bad'], 'a chosen check is not how the project stands');
   assert.match(node('check.js', ['--only', 'nope'], repo).text, /no check called nope. There are: good, bad, long/);

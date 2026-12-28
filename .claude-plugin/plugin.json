@@ -1,6 +1,6 @@
 {
   "name": "loredump",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Your project's whole backstory on one page, and a small band above the chat: current step, last check, files not committed.",
   "author": { "name": "deperkin" },
   "license": "MIT",

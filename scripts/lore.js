@@ -27,8 +27,8 @@ const { open } = require('../lib/open.js');
 const { HOME, listFile, pageFile, readList, add, remove } = require('../lib/home.js');
 
 /** Reads the projects and writes their page. One that cannot be read is named and left out. */
-async function write(wanted, out, max, cache) {
-  const read = [], answers = wanted.length === 1 ? [build(wanted[0].folder, { max, cache, settings: wanted[0].settings })] : await buildAll(wanted, { max, cache });
+async function write(wanted, out, max, cache, state) {
+  const read = [], answers = wanted.length === 1 ? [build(wanted[0].folder, { max, cache, state, settings: wanted[0].settings })] : await buildAll(wanted, { max, cache, state });
   answers.forEach(({ data, error }, i) => {
     if (data) return read.push(data);
     console.log(`LEFT OUT ${wanted[i].folder}: ${error}`);
@@ -86,7 +86,7 @@ async function main() {
     if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, 'lore.html\n');
     out = path.join(dir, 'lore.html');
   }
-  await write(wanted, out, max, cache);
+  await write(wanted, out, max, cache, home);
   if (values.open) open(out);
 }
 

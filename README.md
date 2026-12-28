@@ -41,7 +41,9 @@ node scripts/lore.js path/to/your/project --open
 
 ## The page
 
-![The Performance tab: measurements of the app, with a dot for each commit that was measured](docs/performance.png)
+![The Performance tab: measurements of the app, each with a sign that says better, worse or the same](docs/performance.png)
+
+**Performance** has a graph for every number. A measurement is a dot; the line is the middle of the last five, so that one odd run does not bend it, and the band around it is how far the number moves by itself. The last dot is green when the number got better in the time shown, and red when it got worse. Under them stands what git alone can tell: lines of code and tests, the files changed most, commits per week by kind, lines added and removed, how long it takes to a new version, and how long your checks take. Drag over a graph to see a shorter time in all of them; click to open the commit.
 
 ![The Summary tab: what got better or worse in the last 30 days, with the graphs of it](docs/summary.png)
 
@@ -126,14 +128,14 @@ The guards read the words of a command. They catch a slip, not somebody who mean
 
 - **Rows:** the scope of `feat(scope):`, or a name before a colon that is used three times or more, else the folder that most of a commit's files are in. At most 30; the rest is "Other".
 - **Columns:** the version a commit first came out in: from the version tags, else from the changes of the version in `package.json` when there are more than three, else weeks, months or years, by the length of the history. Tags with a name in front, such as `android-v1.2.0`, are versions of their own: buttons above the map change between them.
-- **Numbers:** tests, lines and files of code, test code for 100 lines, and fixes in the last 50 commits, counted from git for every commit.
+- **Numbers:** tests, lines and files of code, test code for 100 lines, and fixes in the last 50 commits, counted from git for every commit. Commits and changed lines for each day, week or month, by how long a time is shown. The ten code files changed most often. With versions, the days from one to the next, and how long a change waited for its version.
 - **Factory tab:** the lists in `.lore/rules.md`, `CLAUDE.md` and `AGENTS.md`. No tab when there are none.
 
 ## Settings, all optional, in the project's `.lore/`
 
 | File | Holds |
 |---|---|
-| `lore.json` | `name`, `branch`, `features` (`name` with `words`, a pattern for the first line, or `paths`), `versions` (the buttons above the map: `name`, with `tags`, what the tags begin with, or `commits`, such as `{ "1.0": "a1b2c3d4" }`; with neither, the app's own), `counts` (graphs of your own, counted in every commit: `name`, `files` and `words`, two patterns, and `better`, `up` or `down`), `files` (`measurements.tsv` or `flow.json` kept in another place, such as `{ "measurements.tsv": "docs/measures.tsv" }`), `app` (folders that are the app itself), `measurements` and `beforeMeasuring` ([see there](#measuring-the-app)), `checks` (`name`, `run`, `slow`), `setup`, `rules` (`name`, `about`, `file`, `heading`) |
+| `lore.json` | `name`, `branch`, `features` (`name` with `words`, a pattern for the first line, or `paths`), `versions` (the buttons above the map: `name`, with `tags`, what the tags begin with, or `commits`, such as `{ "1.0": "a1b2c3d4" }`; with neither, the app's own), `counts` (graphs of your own, counted in every commit: `name`, `files` and `words`, two patterns, and `better`, `up` or `down`; with `"of": "tests"` it is a part of the graph of the tests, at most three), `files` (`measurements.tsv` or `flow.json` kept in another place, such as `{ "measurements.tsv": "docs/measures.tsv" }`), `app` (folders that are the app itself), `measurements` and `beforeMeasuring` ([see there](#measuring-the-app)), `checks` (`name`, `run`, `slow`), `setup`, `rules` (`name`, `about`, `file`, `heading`) |
 | `flow.json` | the drawing of how a step is made: 4 to 10 steps and rows of items under it |
 | `measurements.tsv` | date, commit, measurement, value, note, with tabs between them |
 
@@ -162,7 +164,7 @@ Other programs on the computer would spoil the times, so:
 - The middle one of 5 to 15 runs counts, so one odd run changes nothing. The first run is never counted.
 - A number that is still unsure is not saved. The others are saved with how sure they are, such as "±2%".
 
-It cannot take out everything: a computer that is busy all the time gives no numbers, and that is on purpose. Always measure on the same computer. An app that is measured in a way of its own can add the lines to `.lore/measurements.tsv` itself. `"stray": 0.03` says that a number moves by 3% without a reason; left out, it is worked out from measurements taken close together, and is 5% until there are enough of them, or 1% for a `size`. A smaller change cannot be told from chance.
+It cannot take out everything: a computer that is busy all the time gives no numbers, and that is on purpose. Always measure on the same computer. An app that is measured in a way of its own can add the lines to `.lore/measurements.tsv` itself. Measurements with the same `"card": "Per page"` share one card. `"stray": 0.03` says that a number moves by 3% without a reason; left out, it is worked out from measurements taken close together, and is 5% until there are enough of them, or 1% for a `size`. A smaller change cannot be told from chance.
 
 `demo/tidepool.js` has an example of each. The list of projects is `[{ "folder": "...", "settings": "..." }]`; `settings` is a folder that takes the place of the project's `.lore/`, so that nothing has to be written in it.
 

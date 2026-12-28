@@ -18,7 +18,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const { works } = require('../lib/git.js');
-const { HOME, listFile, readList, add, same, checkFile, setups, noteSetup } = require('../lib/home.js');
+const { HOME, listFile, readList, add, same, setups, noteSetup } = require('../lib/home.js');
+const { checkFile, timesFile } = require('../lib/checks.js');
 const { look, plan, write, planUndo, undo } = require('../lib/setup.js');
 
 function choices() {
@@ -43,7 +44,7 @@ const undone = ({ files, stays }) => [...files.map((f) => `${f.text === null ? '
 function takeBack(root, home, state) {
   console.log(undone(undo(root)));
   noteSetup(home, root, false);
-  fs.rmSync(checkFile(state || HOME, root), { force: true });
+  for (const file of [checkFile, timesFile]) fs.rmSync(file(state || HOME, root), { force: true });
   // Only when setup put it there: a project that the person added stays on the page.
   if (!readList(listFile(home)).some((p) => p.by === 'setup' && same(p.folder, root))) return;
   const r = spawnSync(process.execPath, [path.join(__dirname, 'lore.js'), 'remove', root, '--home', home], { encoding: 'utf8', windowsHide: true });

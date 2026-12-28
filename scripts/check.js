@@ -6,14 +6,15 @@
 //   check.js [folder] [--all] [--only name,name] [--state <folder>]
 //
 // One line per check, and the end of the output of each that failed. The result
-// goes to <state>/checks/, where the band reads it. Exit 1 when one failed, 2
+// goes to <state>/checks/, where the band reads it, and the seconds to a list there. Exit 1 when one failed, 2
 // when there was nothing to run.
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const { works } = require('../lib/git.js');
-const { HOME, settingsOf, checkFile } = require('../lib/home.js');
+const { HOME, settingsOf } = require('../lib/home.js');
+const { checkFile, noteTimes } = require('../lib/checks.js');
 
 const LINES = 15;
 const LONGEST = 15 * 60_000;
@@ -50,6 +51,7 @@ function main() {
   console.log(failed ? `${failed} of ${results.length} checks failed.` : results.length === 1 ? 'The check passed.' : `All ${results.length} checks passed.`);
   process.exitCode = failed ? 1 : 0;
 
+  noteTimes(values.state || HOME, path.resolve(root), results);
   // A few chosen checks are not how the project stands.
   if (only) return;
   const file = checkFile(values.state || HOME, root);

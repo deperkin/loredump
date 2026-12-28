@@ -71,6 +71,8 @@
   .legend { display: flex; flex-wrap: wrap; gap: 2px 14px; font-variant-numeric: tabular-nums; }
   .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
   div.legend { display: block; }
+  .card .bars span:first-child, .card .bars span:nth-child(3n + 1) { overflow-wrap: anywhere; }
+  .bars + p { margin-top: 8px; }
   .mini { margin-top: 8px; padding-top: 8px; border-top: 1px solid #303030; cursor: pointer; }
   .mini div { display: flex; justify-content: space-between; gap: 10px; }
   .mini b { font-size: 17px; white-space: nowrap; }
@@ -80,6 +82,7 @@
   .card th, .card td { text-align: left; padding: 3px 6px 3px 0; border-bottom: 1px solid #303030; vertical-align: top; }
   .card th { font-weight: 400; color: #9c9c9c; }
   .card .read { position: absolute; z-index: 1; pointer-events: none; width: 230px; background: #262626; border: 1px solid #474747; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  .card .read > div { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
   [role="tab"]:not(:first-child) { border-left: 0; }
   [role="tab"][hidden]:first-child + [role="tab"] { border-left: 1px solid #474747; border-radius: 6px 0 0 6px; }
   #view-projects { flex: 1; min-width: 0; overflow: auto; padding: 14px; }
@@ -205,12 +208,13 @@ const VERSIONS = DATA.versions || [], line = Math.max(0, VERSIONS.findIndex((v) 
 const columns = VERSIONS.length ? VERSIONS[line].columns : DATA.columns;
 if (line) DATA.commits.forEach((c, i) => { [c[3], c[5]] = VERSIONS[line].of[i]; });
 
-const commits = DATA.commits.map((c, i) => ({ i, id: c[0], date: c[1], row: c[2], col: c[3], kind: c[4], version: c[5], plain: c[6], more: c[7], links: c[8], files: c[9], subject: c[10], time: c[11], app: !!c[12], count: c[13] }));
+const commits = DATA.commits.map((c, i) => ({ i, id: c[0], date: c[1], row: c[2], col: c[3], kind: c[4], version: c[5], plain: c[6], more: c[7], links: c[8], files: c[9], subject: c[10], time: c[11], app: !!c[12], count: c[13], added: c[14], removed: c[15] }));
 for (const c of commits) c.text = (c.id + ' ' + c.plain + ' ' + c.subject + ' ' + c.more).toLowerCase();
 
 // ---- Time: the dates shown hold for the map, the summary and the numbers ----
 
 /*IMPACT*/
+/*CODE*/
 const stamp = (at) => new Date(Math.round(at * 1440) * 60000).toISOString().slice(0, 16);
 const dateOf = (at) => stamp(at).slice(0, 10);
 const timeOf = (at) => stamp(at).slice(11);
@@ -219,7 +223,7 @@ const inMain = commits.slice(0, DATA.main);
 const times = timesOf(DATA.commits.slice(0, DATA.main));
 for (const c of commits) c.at = times[c.i] ?? dayOf(c.date, c.time);
 const FIRST = dayOf(inMain[0].date);
-const LAST = [...commits.map((c) => c.at), ...DATA.measures.flatMap((m) => m.points.map((p) => (p[2] ? dayOf(p[2]) : 0)))].reduce((a, b) => Math.max(a, b)) + MINUTE;
+const LAST = [...commits.map((c) => c.at), ...DATA.measures.filter((m) => m.group !== 'checks').flatMap((m) => m.points.map((p) => (p[2] ? dayOf(p[2]) : 0)))].reduce((a, b) => Math.max(a, b)) + MINUTE;
 // No button for a time longer than the project's own: it would show the same as All.
 const PRESETS = [['All', 0], ['Last 90 days', 90], ['Last 30 days', 30], ['Last 7 days', 7], ['Last 24 hours', 1]].filter(([, days]) => LAST - days > FIRST || !days);
 const fromOf = (days) => (days ? LAST - days : FIRST);
@@ -635,7 +639,8 @@ addEventListener('resize', () => { if ($('view-map').hidden) return; resize(); r
 // a measured one is a dot at the time of the commit it was built from, so that
 // the commits between two dots are the ones that can have changed it.
 const series = DATA.measures.map((m) => {
-  const points = pointsOf(m, times).map((p) => ({ ...p, commit: inMain[p.i], date: inMain[p.i] ? when(p.at) : p.day }));
+  // Checks that ran after the last commit do not make the project's time longer.
+  const points = pointsOf(m, times).map((p) => (m.group === 'checks' ? { ...p, at: Math.min(p.at, LAST - MINUTE) } : p)).map((p) => ({ ...p, commit: inMain[p.i], date: inMain[p.i] ? when(p.at) : p.day }));
   points.forEach((p, k) => {
     const before = points[k - 1];
     if (m.group === 'app' && before && before.commit && p.commit) p.since = inMain.slice(before.commit.i + 1, p.commit.i + 1).filter((c) => c.app);
@@ -799,6 +804,7 @@ function plot(box, { w, h, a, b, x, label, inner, list, near, mark, say, open, i
 
 /** The numbers of a graph as a table, the newest first. It is made when somebody opens it. */
 function tableOf(heads, list, cells) {
+  if (!list.length) return '';
   const table = el('details', {}, el('summary', { textContent: `Table (${list.length})` }));
   table.ontoggle = () => {
     if (!table.open || table.children.length > 1) return;
@@ -808,7 +814,7 @@ function tableOf(heads, list, cells) {
   return table;
 }
 
-const aboutCommit = (p) => [el('div', { textContent: p.commit ? p.commit.plain : 'Build of an unknown commit' }), el('div', { className: 'muted', textContent: [p.date, p.commit && p.commit.id, p.note].filter(Boolean).join(' · ') })];
+const aboutCommit = (p) => [el('div', { textContent: p.commit ? p.commit.plain : p.day && p.day.length > 10 ? '' : 'Build of an unknown commit' }), el('div', { className: 'muted', textContent: [p.date, p.commit && p.commit.id, p.note].filter(Boolean).join(' · ') })];
 const wordsOf = (p) => [p.commit ? `${p.commit.id} ${p.commit.plain}` : '', p.note].filter(Boolean).join(' · ');
 function commitButton(p) {
   const b = el('button', { className: 'jump', textContent: `${p.commit.plain} (${p.date})` });
@@ -1050,6 +1056,174 @@ function testsCard() {
   return { id: 'tests', uses: kinds.map((q) => q.id), make: () => stackCard(m, parts) };
 }
 
+// ---- What was done in each week ----
+
+const SPANS = { 'three hours': (at) => Math.floor(at * 8) / 8, day: Math.floor, week: (at) => Math.floor((at + 3) / 7) * 7 - 3, month: (at) => dayOf(`${dateOf(at).slice(0, 7)}-01`), year: (at) => dayOf(`${dateOf(at).slice(0, 4)}-01-01`) };
+/** The dates shown in equal parts, with the commits of each: days, weeks from Monday on, months or years, by how long it is. */
+function spans() {
+  const long = range.to - range.from, name = long <= 2 ? 'three hours' : long <= 35 ? 'day' : long <= 400 ? 'week' : long <= 1800 ? 'month' : 'year', begin = SPANS[name];
+  const step = { 'three hours': 1 / 8, day: 1, week: 7, month: 31, year: 366 }[name], list = [];
+  for (let from = begin(range.from); from <= range.to;) {
+    const to = begin(from + step + MINUTE);
+    list.push({ from, to, at: (from + to) / 2, commits: [] });
+    from = to;
+  }
+  let k = 0;
+  for (const c of inMain.filter(inRange)) {
+    while (k < list.length - 1 && c.at >= list[k].to) k += 1;
+    list[k].commits.push(c);
+  }
+  return { name, list };
+}
+
+/**
+ * Columns, one for each of `list`. `parts` stand on each other, `under` hangs below
+ * the line; both have a colour and `of`, their number in one of the list.
+ */
+function columnGraph(box, { list, large, label, parts, under = [], title, say, open }) {
+  const { w, h } = sizeOf(box, 'numbers', large), { L, R, T, B } = EDGE, a = list[0].from, b = list[list.length - 1].to;
+  const sum = (of, p) => of.reduce((s, q) => s + (q.of(p) || 0), 0), high = Math.max(...list.map((p) => sum(parts, p))), low = Math.max(0, ...list.map((p) => sum(under, p)));
+  const ys = ticks(-low, Math.max(high, 1), partsOf(h, large), list.every((p) => [...parts, ...under].every((q) => Number.isInteger(q.of(p) || 0)))), y0 = ys[0], y1 = ys[ys.length - 1];
+  const x = (at) => L + ((at - a) / (b - a)) * (w - L - R), y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (h - T - B);
+  const bar = (p, of, way) => {
+    const slot = x(p.to) - x(p.from), wide = Math.max(1, Math.min(24, slot - Math.min(2, slot * 0.25))), left = (x(p.from) + x(p.to) - wide) / 2, shown = of.filter((q) => q.of(p) > 0);
+    let v = 0;
+    return shown.map((q, k) => {
+      const near = y(way * v), far = y(way * (v += q.of(p))), tall = Math.abs(near - far), isEnd = k === shown.length - 1;
+      // A gap between two colours, where there is room for one; round only at the far end.
+      const gap = k && tall > 4 ? 2 : 0, r = isEnd ? Math.min(4, wide / 2, Math.max(0, tall - gap)) : 0, start = near - way * gap;
+      return `<path d="M${f(left)} ${f(start)}V${f(far + way * r)}Q${f(left)} ${f(far)} ${f(left + r)} ${f(far)}H${f(left + wide - r)}Q${f(left + wide)} ${f(far)} ${f(left + wide)} ${f(far + way * r)}V${f(start)}Z" fill="${q.colour}"/>`;
+    }).join('');
+  };
+  plot(box, {
+    w, h, a, b, x, list, label, open,
+    inner: `<g font-size="11" fill="#9c9c9c">${gridOf(ys, y, w)}${datesOf(a, b, x, w, h)}</g>${list.map((p) => bar(p, parts, 1) + bar(p, under, -1)).join('')}${low ? `<path d="M${L} ${f(y(0))}H${w - R}" stroke="#9c9c9c"/>` : ''}`,
+    near: (at) => list.find((p) => at < p.to) || list[list.length - 1],
+    mark: (p) => `<rect x="${f(x(p.from))}" y="${T}" width="${f(x(p.to) - x(p.from))}" height="${h - T - B}" fill="#fff" opacity=".1"/>`,
+    say: (p) => [el('b', { textContent: title(p) }), ...say(p)],
+  });
+}
+
+/** One of the spans in words, and what a click on it does. */
+const nameOfSpan = (p, name) => (name === 'three hours' ? `${when(p.from)} to ${timeOf(p.to)}` : name === 'day' ? dateOf(p.from) : `${dateOf(p.from)} to ${dateOf(p.to - 1)}`);
+function openSpan(p) {
+  setDates(Math.max(FIRST, p.from), Math.min(LAST, p.to - MINUTE));
+  show('map');
+}
+const swatch = (colour, text) => el('div', { className: 'legend' }, el('i', { style: `background:${colour}` }), text);
+const plain = (n) => n.toLocaleString('en-US');
+
+function commitsCard() {
+  const { name, list } = spans(), { large, box } = frame('commits', `Commits per ${name}`), done = list.flatMap((p) => p.commits), n = kinds.map((_, k) => done.filter((c) => c.kind === k).length);
+  box.append(el('div', { className: 'now', textContent: plain(done.length) }));
+  if (!done.length) {
+    box.append(el('p', { textContent: 'No commits in these dates.' }));
+    return box;
+  }
+  box.append(el('p', { textContent: !n[1] ? 'No fix among them' : done.length < 20 ? many(n[1], 'fix', 'fixes') : `${many(n[1], 'fix', 'fixes')}, ${number(+((n[1] / done.length) * 100).toFixed(1))} in 100 commits` }));
+  const parts = kinds.map((kind, k) => ({ name: kind, colour: COLOR[k], text: plain(n[k]), of: (p) => p.commits.filter((c) => c.kind === k).length })).filter((q, k) => n[k]);
+  columnGraph(box, {
+    list, large, parts, open: openSpan,
+    label: `Commits per ${name}, by kind: ${parts.map((q) => `${q.name} ${q.text}`).join(', ')}. Left and right arrows read the values, Enter shows the commits on the map.`,
+    title: (p) => nameOfSpan(p, name),
+    say: (p) => (p.commits.length ? [el('div', { textContent: many(p.commits.length, 'commit') }), ...parts.filter((q) => q.of(p)).map((q) => swatch(q.colour, `${q.name} ${plain(q.of(p))}`)).reverse()] : [el('div', { textContent: 'No commits' })]),
+  });
+  box.append(legendOf(parts), el('p', { className: 'muted', textContent: 'In the colours of the map. Many fixes can mean trouble, or care: so they are not judged. A click shows the commits.' }));
+  box.append(tableOf(['From', ...parts.map((q) => q.name)], list.filter((p) => p.commits.length), (p) => [name === 'three hours' ? when(p.from) : dateOf(p.from), ...parts.map((q) => plain(q.of(p)))]));
+  return box;
+}
+
+function linesCard() {
+  const { name, list } = spans(), { large, box } = frame('changed', `Lines added and removed per ${name}`), GONE = '#9c9c9c';
+  const sum = (commits, key) => commits.reduce((s, c) => s + c[key], 0), done = list.flatMap((p) => p.commits), added = sum(done, 'added'), removed = sum(done, 'removed');
+  box.append(el('div', { className: 'now', textContent: `+${plain(added)} −${plain(removed)}` }));
+  if (!added && !removed) {
+    box.append(el('p', { textContent: 'No code changed in these dates.' }));
+    return box;
+  }
+  box.append(el('p', { textContent: `${plain(Math.round((removed / Math.max(1, added)) * 100))} removed for 100 added` }));
+  const up = { name: 'Added', colour: BLUE, of: (p) => sum(p.commits, 'added') }, down = { name: 'Removed', colour: GONE, of: (p) => sum(p.commits, 'removed') };
+  columnGraph(box, {
+    list, large, parts: [up], under: [down], open: openSpan,
+    label: `Lines of code per ${name}: ${plain(added)} added, ${plain(removed)} removed. Left and right arrows read the values, Enter shows the commits on the map.`,
+    title: (p) => nameOfSpan(p, name),
+    say: (p) => [swatch(BLUE, `${plain(up.of(p))} added`), swatch(GONE, `${plain(down.of(p))} removed`), el('div', { className: 'muted', textContent: many(p.commits.length, 'commit') })],
+  });
+  box.append(legendOf([up, down]), el('p', { className: 'muted', textContent: 'Of code and tests. A changed line is one removed and one added, so much removed means that old code was worked over.' }));
+  box.append(tableOf(['From', 'Added', 'Removed'], list.filter((p) => up.of(p) || down.of(p)), (p) => [name === 'three hours' ? when(p.from) : dateOf(p.from), plain(up.of(p)), plain(down.of(p))]));
+  return box;
+}
+
+// ---- How often a version comes out, and how long a change waits for it ----
+
+const spell = (days) => (days >= 1 ? `${number(+days.toFixed(1))} ${days.toFixed(1) === '1.0' ? 'day' : 'days'}` : days * 24 >= 1 ? many(Math.round(days * 24), 'hour') : many(Math.round(days * 1440), 'minute'));
+/** A version came out with the last of its commits. */
+function versionsOut() {
+  const out = new Map();
+  for (const c of inMain) {
+    if (!/\d/.test(c.version)) continue;
+    if (!out.has(c.version)) out.set(c.version, []);
+    out.get(c.version).push(c);
+  }
+  return [...out].map(([version, list]) => ({ version, commit: list[list.length - 1], out: list[list.length - 1].at, list })).sort((p, q) => p.out - q.out).map((v, k, all) => {
+    const changes = v.list.filter((c) => c.app);
+    return { ...v, gap: k ? v.out - all[k - 1].out : 0, wait: changes.length ? middle(changes.map((c) => v.out - c.at)) : 0, changes: changes.length };
+  });
+}
+const released = versionsOut();
+
+function versionsCard() {
+  const MOST = 40, all = released.filter((v) => v.out >= range.from && v.out <= range.to), shown = all.slice(-MOST).map((v, k) => ({ ...v, from: k, to: k + 1, at: k + 0.5 }));
+  const { large, box } = frame('versions', 'Days to a new version'), WAIT = '#d28e05', gaps = all.filter((v) => v.gap), waits = all.flatMap((v) => v.list.filter((c) => c.app).map((c) => v.out - c.at));
+  box.append(el('div', { className: 'now', textContent: gaps.length ? spell(middle(gaps.map((v) => v.gap))) : many(all.length, 'version') }));
+  if (!all.length) {
+    box.append(el('p', { textContent: 'No version came out in these dates.' }));
+    return box;
+  }
+  box.append(el('p', { textContent: `${gaps.length ? `between two versions, ${many(all.length, 'version')} in all. ` : ''}${waits.length ? `A change waited ${spell(middle(waits))} for its version.` : ''}` }));
+  // Two bars side by side for each version: they are not parts of one thing.
+  const halves = shown.flatMap((v) => { const mid = v.from + 0.5; return [{ ...v, from: v.from + 0.08, to: mid, which: 'gap' }, { ...v, from: mid, to: v.to - 0.08, which: 'wait' }]; });
+  const { w, h } = sizeOf(box, 'numbers', large), { L, R, T, B } = EDGE, n = shown.length, ys = ticks(0, Math.max(...halves.map((p) => p[p.which]), 1 / 24), partsOf(h, large)), y1 = ys[ys.length - 1];
+  const x = (at) => L + (at / n) * (w - L - R), y = (v) => T + (1 - v / y1) * (h - T - B);
+  const bars2 = halves.filter((p) => p[p.which] > 0).map((p) => {
+    const slot = x(p.to) - x(p.from), wide = Math.max(1, Math.min(24, slot - 1)), left = p.which === 'gap' ? x(p.to) - 0.5 - wide : x(p.from) + 0.5, top = y(p[p.which]), r = Math.min(4, wide / 2, h - B - top);
+    return `<path d="M${f(left)} ${h - B}V${f(top + r)}Q${f(left)} ${f(top)} ${f(left + r)} ${f(top)}H${f(left + wide - r)}Q${f(left + wide)} ${f(top)} ${f(left + wide)} ${f(top + r)}V${h - B}Z" fill="${p.which === 'gap' ? BLUE : WAIT}"/>`;
+  }).join('');
+  const every = Math.ceil((n * 52) / (w - L - R)), names = shown.filter((_, k) => (n - 1 - k) % every === 0).map((v) => `<text x="${f(x(v.at))}" y="${h - 6}" text-anchor="middle">${esc(v.version.slice(0, 9))}</text>`).join('');
+  plot(box, {
+    w, h, a: 0, b: n, x, list: shown, isTime: false,
+    label: `Days between versions and days a change waited, for ${many(n, 'version')}. Left and right arrows read the values, Enter opens the version on the map.`,
+    inner: `<g font-size="11" fill="#9c9c9c">${gridOf(ys, y, w)}${names}</g>${bars2}`,
+    near: (at) => shown[Math.min(n - 1, Math.floor(at))],
+    mark: (v) => `<rect x="${f(x(v.from))}" y="${T}" width="${f(x(v.to) - x(v.from))}" height="${h - T - B}" fill="#fff" opacity=".1"/>`,
+    say: (v) => [el('b', { textContent: v.version }), ...(v.gap ? [swatch(BLUE, `${spell(v.gap)} after the version before`)] : []), ...(v.changes ? [swatch(WAIT, `a change waited ${spell(v.wait)}`)] : []), el('div', { className: 'muted', textContent: `${when(v.out)} · ${many(v.changes, 'change')} of the app` })],
+    open: (v) => openCommit(v.commit),
+  });
+  box.append(legendOf([{ name: 'Since the version before', colour: BLUE }, { name: 'A change waited', colour: WAIT }]), el('p', { className: 'muted', textContent: `The middle value counts each time. Short times mean small steps, in which a fault is found sooner.${all.length > MOST ? ` The last ${MOST} are drawn.` : ''}` }));
+  box.append(tableOf(['Version', 'Date', 'After', 'Waited'], all, (v) => [v.version, when(v.out), v.gap ? spell(v.gap) : '–', v.changes ? spell(v.wait) : '–']));
+  return box;
+}
+
+// ---- The files that are changed again and again ----
+
+const GONE = new Set(DATA.gone || []);
+function filesCard() {
+  const { large, box } = frame('changes', 'Files changed most'), n = new Map(), names = new Map();
+  for (const c of inMain.filter(inRange)) for (const [p] of c.files) if (isCode(p) && !isTest(p) && !GONE.has(p)) n.set(p, (n.get(p) || 0) + 1);
+  const all = [...n].sort((p, q) => q[1] - p[1] || p[0].localeCompare(q[0])), top = all.slice(0, large ? 40 : 10);
+  if (!top.length) {
+    box.append(el('p', { textContent: 'No code changed in these dates.' }));
+    return box;
+  }
+  // The name alone where it says enough, with its folder where two have the same.
+  const last = (p, k) => p.split('/').slice(-k).join('/');
+  for (const [p] of top) names.set(last(p, 1), (names.get(last(p, 1)) || 0) + 1);
+  const list = bars(top.map(([p, k]) => [large ? p : names.get(last(p, 1)) > 1 ? last(p, 2) : last(p, 1), k]));
+  [...list.children].forEach((e, k) => { e.title = `${top[Math.floor(k / 3)][0]}: ${many(top[Math.floor(k / 3)][1], 'commit')}`; });
+  box.append(el('p', { textContent: `Commits that changed each file, of ${many(all.length, 'file')} that changed.` }), list, el('p', { className: 'muted', textContent: 'Faults gather where code changes often. A large file high on this list may be worth splitting. Tests and files that are gone are left out.' }));
+  return box;
+}
+
 /** What stands on the tab: in each group the graphs in their order, those that belong together as one. */
 function graphs() {
   const one = (m) => ({ id: m.id, make: () => card(m) });
@@ -1063,8 +1237,9 @@ function graphs() {
       app.push({ id: `card ${m.card}`, make: () => (list.length > 1 ? rowsCard(m.card, list) : card(m)) });
     }
   }
-  const code = codeCard(), tests = testsCard(), done = ['lines', 'testLines', 'files', ...(tests ? ['tests', ...tests.uses] : [])];
-  return { app, code: [code, tests, ...series.filter((m) => m.group === 'git' && !done.includes(m.id)).map(one)].filter(Boolean) };
+  const checks = series.filter((m) => m.group === 'checks'), code = codeCard(), tests = testsCard(), done = ['lines', 'testLines', 'files', 'fixes', ...(tests ? ['tests', ...tests.uses] : [])];
+  return { app, code: [code, tests, ...series.filter((m) => m.group === 'git' && !done.includes(m.id)).map(one), { id: 'changes', make: filesCard }].filter(Boolean),
+    work: [{ id: 'commits', make: commitsCard }, { id: 'changed', make: linesCard }, ...(released.length > 1 ? [{ id: 'versions', make: versionsCard }] : []), ...(checks.length ? [{ id: 'checks', make: () => rowsCard('How long the checks take', checks) }] : [])] };
 }
 
 // The graph shown alone, as large as the window; null when all are shown.
@@ -1095,6 +1270,7 @@ function numbers() {
   $('numbers').replaceChildren(
     ...group(all.app, 'Measured in the app', 'Each dot is one measurement, at the time of its commit; a graph begins with its first one. The line is the middle of the last five, the band around it how far the number moves by itself. Drag over a graph to see a shorter time in all of them.'),
     ...group(all.code, 'Counted from the code', 'Worked out again each time this page is written, back to the first commit.'),
+    ...group(all.work, 'How the work goes', 'Commits of the main branch.'),
   );
   $('numbers').scrollTop = top;
 }

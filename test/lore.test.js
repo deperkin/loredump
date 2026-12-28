@@ -5,12 +5,14 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
 const { make } = require('../demo/make-demo.js');
 const { build, page } = require('../lib/build.js');
 const { tidy, kind, sortFeatures, sortVersions, versionLines } = require('../lib/sort.js');
 const { isCode, isTest, ONE_TEST } = require('../lib/numbers.js');
 const { split, bullets, section } = require('../lib/factory.js');
-const { effect, leap, turn, limitOf, lately } = require('../lib/impact.js');
+const { noteTimes, timesFile } = require('../lib/checks.js');
+const { effect, leap, turn, limitOf, lately, pointsOf, dayOf } = require('../lib/impact.js');
 
 const BOX = fs.mkdtempSync(path.join(os.tmpdir(), 'lore-test-'));
 test.after(() => fs.rmSync(BOX, { recursive: true, force: true }));
@@ -102,6 +104,9 @@ test('without settings: name, months, folders, no factory; and no text can break
   assert.deepStrictEqual(JSON.parse(json), JSON.parse(JSON.stringify(data)));
   assert.ok(!html.includes('t@example.com'), 'no address of a person');
   assert.ok(html.includes('function effect(') && !html.includes('module.exports') && !html.includes('/*IMPACT*/'), 'the page judges by itself');
+  assert.ok(html.includes('const isCode = ') && !html.includes('/*CODE*/'), 'and knows what code is');
+  const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
+  assert.doesNotThrow(() => new vm.Script(script), 'the script of the page can be read');
 });
 
 test('did it help: better, worse, the same, and what cannot be said', () => {
@@ -153,6 +158,33 @@ test('fixes in 100 commits, and test code for 100 lines', () => {
   assert.deepStrictEqual(of('fixes').points[0], [19, 25]);
   assert.strictEqual(last({ measures }, 'ratio'), 50);
   assert.strictEqual(build(project('young', [['Fix a', { 'a.js': '1\n' }]])).data.measures.some((m) => m.id === 'fixes'), false, 'too few to say');
+});
+
+test('files that are gone, and lines of code added and removed', () => {
+  const { data } = build(project('gone', [['A', { 'a.js': '1\n2\n', 'old.js': '1\n', 'notes.md': 'x\n' }], ['B', { 'a.js': '1\n3\n4\n', 'tests/a.test.js': 'y\n' }]]));
+  assert.deepStrictEqual(data.commits.map((x) => x.slice(14)), [[3, 0], [3, 1]], 'code and tests, no notes');
+  assert.deepStrictEqual(data.gone, []);
+  const repo = path.join(BOX, 'gone');
+  git(repo, 'rm', '-q', 'old.js');
+  git(repo, 'commit', '-q', '-m', 'C');
+  const later = build(repo).data;
+  assert.deepStrictEqual(later.gone, ['old.js']);
+  // What was added less what was removed is what is there.
+  const total = later.commits.reduce((n, x) => n + x[14] - x[15], 0);
+  assert.strictEqual(total, last(later, 'lines') + last(later, 'testLines'));
+});
+
+test('how long the checks took, each time they passed', () => {
+  const repo = project('timed', [['A', { 'a.js': '1\n' }]]), state = path.join(BOX, 'state'), root = build(repo).repo;
+  const at = (minute) => new Date(2025, 0, 2, 9, minute);
+  noteTimes(state, path.resolve(root), [{ name: 'tests', ok: true, seconds: 12.5 }, { name: 'lint', ok: false, seconds: 1 }], at(5));
+  noteTimes(state, path.resolve(root), [{ name: 'tests', ok: true, seconds: 13 }], at(7));
+  fs.appendFileSync(timesFile(state, path.resolve(root)), 'cut off');
+  const times = build(repo, { state }).data.measures.filter((m) => m.group === 'checks');
+  assert.deepStrictEqual(times.map((m) => [m.name, m.points]), [['tests', [[-1, 12.5, '2025-01-02 09:05', ''], [-1, 13, '2025-01-02 09:07', '']]]]);
+  const [first] = pointsOf(times[0], []);
+  assert.strictEqual(first.at, dayOf('2025-01-02', '09:05'), 'at its own time, not at noon');
+  assert.strictEqual(build(repo).data.measures.some((m) => m.group === 'checks'), false, 'only for who has them');
 });
 
 test('a branch and a measurement that are not there are named', () => {
