@@ -651,17 +651,24 @@ function el(tag, props = {}, ...children) {
   return e;
 }
 
-function ticks(low, high, parts = 3) {
-  const raw = (high - low) / parts, p = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((q) => q * p).find((q) => q >= raw);
+/** Lines of the scale from below `low` to above `high`. What is counted in whole things has no half ones. */
+function ticks(low, high, parts = 3, isWhole = false) {
+  const raw = Math.max((high - low) / parts, isWhole ? 1 : 0), p = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((q) => q * p).find((q) => q >= raw && (!isWhole || Number.isInteger(q)));
   const out = [];
   for (let v = Math.floor(low / step + 1e-9) * step; ; v += step) { out.push(+v.toFixed(6)); if (v >= high - 1e-9) break; }
   return out;
 }
 
+/** A graph of measurements begins with the first of them, so that weeks without any do not press the rest together. */
+function beginOf(m, a, b) {
+  const first = m.points[0];
+  if (m.group === 'git' || !first || first.at <= a || first.at >= b) return a;
+  return Math.max(a, Math.min(first.at - (b - first.at) * 0.03, b - 1));
+}
 /** The points in the dates shown; a count also brings the value it came in with. */
 function within(m) {
-  const a = range.from, b = range.to;
+  const b = range.to, a = beginOf(m, range.from, b);
   const list = m.points.filter((p) => p.at >= a && p.at <= b);
   if (m.group === 'git') {
     const before = m.points.filter((p) => p.at < a).pop();
@@ -671,18 +678,10 @@ function within(m) {
 }
 /** The points in the dates shown and in as long a time before them. */
 function withBefore(m) {
-  const a = Math.max(FIRST, range.from - (range.to - range.from)), b = range.to;
+  const b = range.to, a = beginOf(m, Math.max(FIRST, range.from - (range.to - range.from)), b);
   const list = m.points.filter((p) => p.at >= a && p.at <= b), before = m.points.filter((p) => p.at < a).pop();
   if (before) list.unshift({ ...before, at: a, carried: true });
   return { list, a, b };
-}
-
-const strays = (m, by, value) => Math.abs(by) <= m.limit * Math.abs(value);
-
-function verdict(m, by, value) {
-  if (!by || !m.better) return '';
-  if (strays(m, by, value)) return ', no more than it moves by itself';
-  return (by > 0) === (m.better === 'up') ? ', better' : ', worse';
 }
 
 function openCommit(c) {
@@ -691,99 +690,62 @@ function openCommit(c) {
   select(c);
 }
 
-/** With `e`, what lib/impact.js says of these dates, the graph shows the time before them too. */
-function card(m, e) {
-  const { list, a, b } = e ? withBefore(m) : within(m);
-  const large = !e && big === m.id, home = e ? 'view-summary' : 'numbers', cut = e && !isAll() ? range.from : a;
-  const size = el('button', { className: 'size', textContent: large ? 'Restore' : 'Maximize', title: large ? 'Back to all graphs (Esc)' : 'Show this graph as large as the window' });
-  size.setAttribute('aria-label', `${size.textContent} ${m.name}`);
-  size.dataset.id = m.id;
-  const title = el('h3', { textContent: m.name });
-  size.onclick = title.onclick = () => { if (e) show('numbers'); enlarge(large ? null : m.id); };
-  const box = el('section', { className: 'card' }, el('div', { className: 'cardtop' }, title, size));
-  const what = el('p', { className: 'muted', textContent: m.what });
-  if (!list.length) {
-    box.append(what, el('p', { textContent: m.points.length ? 'Nothing measured in these dates.' : 'Not measured yet.' }));
-    return box;
-  }
-  const first = list[0], end = list[list.length - 1], by = end.value - first.value;
-  if (e) {
-    box.append(el('div', { className: 'now', textContent: withUnit(e.now.value, m.unit) }));
-    box.append(el('p', {}, chip(e.state), `: ${percent(e.share) || signed(e.by)}, from ${withUnit(e.before.value, m.unit)}`));
-  } else {
-    box.append(el('div', { className: 'now', textContent: withUnit(end.value, m.unit) }));
-    const share = first.value ? percent(by / Math.abs(first.value)) : '';
-    box.append(el('p', { textContent: list.length === 1 ? `One value, ${end.date}` : by ? `${signed(by)}${m.unit ? ' ' + m.unit : ''}${share && ` (${share})`} since ${first.carried ? when(a) : first.date}${verdict(m, by, first.value)}` : `The same as on ${first.carried ? when(a) : first.date}` }));
-  }
+// ---- What the graphs have in common ----
 
-  // The chart. Drawn in real pixels, so that its text keeps its size.
-  const w = Math.max(240, box.clientWidth || widthOfCard(home)), h = large ? Math.max(260, $('numbers').clientHeight - 250) : 170, L = 52, R = 12, T = 10, B = 24;
-  const values = list.map((p) => p.value);
-  let low = Math.min(...values), high = Math.max(...values);
-  if (low === high) { low -= Math.abs(low) * 0.1 || 1; high += Math.abs(high) * 0.1 || 1; }
-  // What only strays must not look like a leap.
-  const room = m.limit * high * 4 - (high - low);
-  if (room > 0) { low -= room / 2; high += room / 2; }
-  if (low < (high - low) * 0.6) low = 0;
-  const ys = ticks(low, high, large ? Math.max(3, Math.round(h / 70)) : 3), y0 = ys[0], y1 = ys[ys.length - 1];
-  const x = (at) => L + ((at - a) / (b - a)) * (w - L - R), y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (h - T - B);
-  const steps = m.group === 'git';
-  const line = (points, end) => {
-    let d = `M${f(x(points[0].at))} ${f(y(points[0].value))}`;
-    for (const p of points.slice(1)) d += steps ? `H${f(x(p.at))}V${f(y(p.value))}` : `L${f(x(p.at))} ${f(y(p.value))}`;
-    return steps ? `${d}H${f(x(end))}` : d;
-  };
-  // What was before these dates is grey; the step from there into them is not.
-  const old = list.filter((p) => p.at < cut), since = list.filter((p) => p.at >= cut), last = old[old.length - 1];
-  const drawn = [[old, cut, '#7a7a7a'], [last ? [steps ? { ...last, at: cut } : last, ...since] : since, b, '#338ced']].filter(([points]) => points.length)
-    .map(([points, end, colour]) => `<path d="${line(points, end)}" fill="none" stroke="${colour}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
-  const past = (cut > a ? `<rect x="${L}" y="${T}" width="${f(x(cut) - L)}" height="${h - T - B}" fill="#242424"/><path d="M${f(x(cut))} ${T}V${h - B}" stroke="#7a7a7a"/><text x="${f(x(cut) - 6)}" y="${T + 11}" text-anchor="end">before</text>` : '')
-    + (e ? `<path d="M${L} ${f(y(e.before.value))}H${w - R}" stroke="#9c9c9c" stroke-dasharray="4 4"/>` : '');
-  const grid = ys.map((v) => `<path d="M${L} ${f(y(v))}H${w - R}" stroke="#383838"/><text x="${L - 8}" y="${f(y(v) + 4)}" text-anchor="end">${number(v)}</text>`).join('');
-  // Whole days while there are enough of them, else hours or minutes.
-  const least = (b - a) / Math.max(2, Math.floor((w - L - R) / 86));
+const EDGE = { L: 52, R: 12, T: 10, B: 24 }; // room beside the drawing, for the numbers and the dates
+const BLUE = COLOR[0], PAST = '#7a7a7a';
+
+/** The box of a graph: its name, and the button that makes it as large as the window. */
+function frame(id, name, home = 'numbers') {
+  const large = home === 'numbers' && big === id;
+  const size = el('button', { className: 'size', textContent: large ? 'Restore' : 'Maximize', title: large ? 'Back to all graphs (Esc)' : 'Show this graph as large as the window' });
+  size.setAttribute('aria-label', `${size.textContent} ${name}`);
+  size.dataset.id = id;
+  const title = el('h3', { textContent: name });
+  size.onclick = title.onclick = () => { if (home !== 'numbers') show('numbers'); enlarge(large ? null : id); };
+  return { large, box: el('section', { className: 'card' }, el('div', { className: 'cardtop' }, title, size)) };
+}
+
+/** Drawn in real pixels, so that the text in it keeps its size. */
+const sizeOf = (box, home, large) => ({ w: Math.max(240, box.clientWidth || widthOfCard(home)), h: large ? Math.max(260, $('numbers').clientHeight - 250) : 170 });
+const partsOf = (h, large) => (large ? Math.max(3, Math.round(h / 70)) : 3);
+
+const gridOf = (ys, y, w) => ys.map((v) => `<path d="M${EDGE.L} ${f(y(v))}H${w - EDGE.R}" stroke="#383838"/><text x="${EDGE.L - 8}" y="${f(y(v) + 4)}" text-anchor="end">${number(v)}</text>`).join('');
+
+/** The dates under a graph: whole days while there are enough of them, else hours or minutes. */
+function datesOf(a, b, x, w, h) {
+  const { L, R, B } = EDGE, least = (b - a) / Math.max(2, Math.floor((w - L - R) / 86));
   const every = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720].map((q) => q * MINUTE).find((q) => q >= least) || Math.ceil(least);
-  let dates = '';
+  let out = '';
   for (let k = Math.ceil(a / every - 1e-6); k * every < b; k++) {
     const at = x(k * every);
-    if (at < w - R - 30) dates += `<text x="${f(at)}" y="${h - 6}">${every >= 1 || timeOf(k * every) === '00:00' ? dateOf(k * every).slice(5) : timeOf(k * every)}</text><path d="M${f(at)} ${h - B}v4" stroke="#474747"/>`;
+    if (at < w - R - 30) out += `<text x="${f(at)}" y="${h - 6}">${every >= 1 || timeOf(k * every) === '00:00' ? dateOf(k * every).slice(5) : timeOf(k * every)}</text><path d="M${f(at)} ${h - B}v4" stroke="#474747"/>`;
   }
-  // Large, a step has its dot too, and a dot its value where that covers nothing.
-  const spots = (steps && !large ? [] : list.filter((p) => !p.carried)).map((p) => [x(p.at), y(p.value), number(p.value), p.at < cut]);
-  const placed = [];
-  const label = ([px, py, text], k) => {
-    const half = text.length * 3.5 + 3;
-    if (!large || px - half < L || px + half > w) return '';
-    // Below a low point, above any other, so that the line stays clear of it.
-    const low = [spots[k - 1], spots[k + 1]].every((q) => !q || q[1] <= py) && spots.length > 1;
-    for (const base of low ? [py + 18, py - 9] : [py - 9, py + 18]) {
-      const top = base - 11, foot = base + 3;
-      if (top < 0 || foot > h - B) continue;
-      if (spots.some(([qx, qy]) => Math.abs(qx - px) < half + 4 && qy > top - 4 && qy < foot + 4)) continue;
-      if (placed.some((q) => Math.abs(q.px - px) < half + q.half && q.top < foot && q.foot > top)) continue;
-      placed.push({ px, half, top, foot });
-      return `<text x="${f(px)}" y="${f(base)}" text-anchor="middle" font-size="11" fill="#e6e6e6">${text}</text>`;
-    }
-    return '';
-  };
-  const dots = spots.map((q, k) => `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="${steps ? 2.5 : 4}" fill="${q[3] ? '#7a7a7a' : '#338ced'}" stroke="#191919" stroke-width="${steps ? 1 : 2}"/>${label(q, k)}`).join('');
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  return out;
+}
+
+/**
+ * Puts a drawing in its box and makes it answer: the pointer and the arrows show
+ * the values of `near(at)`, one of `list`; a click or Enter opens it; and a stretch
+ * drawn over with the mouse becomes the dates of every graph. `mark` draws what
+ * stands at the pointer, `say` gives the lines about it.
+ */
+function plot(box, { w, h, a, b, x, label, inner, list, near, mark, say, open, isTime = true }) {
+  const { L, R, T, B } = EDGE, svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   svg.style.height = h + 'px';
   svg.setAttribute('role', 'img');
   svg.setAttribute('tabindex', '0');
-  svg.setAttribute('aria-label', `${m.name}, ${first.date} to ${end.date}: from ${withUnit(first.value, m.unit)} to ${withUnit(end.value, m.unit)}. Left and right arrows read the values, Enter opens the commit on the map.`);
-  svg.innerHTML = `<g font-size="11" fill="#9c9c9c">${past}${grid}${dates}</g>${drawn}${dots}<g class="at"></g><rect class="drag" y="${T}" height="${h - T - B}" width="0" fill="#338ced" opacity=".25"/>`;
+  svg.setAttribute('aria-label', label);
+  svg.innerHTML = `${inner}<g class="at"></g><rect class="drag" y="${T}" height="${h - T - B}" width="0" fill="${BLUE}" opacity=".25"/>`;
   const read = el('div', { className: 'read', hidden: true });
-  let near = null;
+  let here = null;
   const point = (p) => {
-    near = p;
-    const g = svg.querySelector('.at');
+    here = p;
     read.hidden = !p;
-    if (!p) { g.innerHTML = ''; return; }
-    g.innerHTML = `<path d="M${f(x(p.at))} ${T}V${h - B}" stroke="#9c9c9c"/><circle cx="${f(x(p.at))}" cy="${f(y(p.value))}" r="5" fill="#338ced" stroke="#191919" stroke-width="2"/>`;
-    read.replaceChildren(el('b', { textContent: withUnit(p.value, m.unit) }), el('div', { textContent: p.commit ? p.commit.plain : 'Build of an unknown commit' }), el('div', { className: 'muted', textContent: [p.date, p.commit && p.commit.id, p.note].filter(Boolean).join(' · ') }));
-    if (p.since && p.since.length > 1) read.append(el('div', { className: 'muted', textContent: `${p.since.length} commits changed the app since the dot before:` }), ...p.since.slice(-6).reverse().map((c) => el('div', { className: 'muted', textContent: `${c.time} ${c.plain}` })));
+    svg.querySelector('.at').innerHTML = p ? mark(p) : '';
+    if (!p) return;
+    read.replaceChildren(...say(p));
     const px = 14 + (x(p.at) / w) * svg.clientWidth;
     read.style.left = (px > box.clientWidth / 2 ? Math.max(4, px - 244) : px + 12) + 'px';
     read.style.top = svg.getBoundingClientRect().top - box.getBoundingClientRect().top + 6 + 'px';
@@ -792,16 +754,15 @@ function card(m, e) {
     const r = svg.getBoundingClientRect();
     return Math.min(b, Math.max(a, a + (((e.clientX - r.left) * w / r.width - L) / (w - L - R)) * (b - a)));
   };
-  // Drawn over with the mouse, a stretch of time fills every chart.
   let pressed = null, dragged = false;
-  svg.onpointerdown = (e) => { if (e.button === 0 && e.pointerType === 'mouse') { pressed = { x: e.clientX, at: placeOf(e) }; dragged = false; svg.setPointerCapture(e.pointerId); } };
+  svg.onpointerdown = (e) => { dragged = false; if (isTime && e.button === 0 && e.pointerType === 'mouse') { pressed = { x: e.clientX, at: placeOf(e) }; svg.setPointerCapture(e.pointerId); } };
   svg.onpointerup = (e) => {
     const from = pressed;
     pressed = null;
     if (!from || !dragged) return;
     const ends = [from.at, placeOf(e)].sort((p, q) => p - q);
-    const start = Math.floor(ends[0] * 1440) / 1440;
-    setDates(start, Math.max(start + 5 * MINUTE, Math.ceil(ends[1] * 1440) / 1440));
+    const start = Math.max(FIRST, Math.floor(ends[0] * 1440) / 1440);
+    setDates(start, Math.min(LAST, Math.max(start + 5 * MINUTE, Math.ceil(ends[1] * 1440) / 1440)));
   };
   svg.onpointercancel = () => { pressed = null; dragged = false; svg.querySelector('.drag').setAttribute('width', 0); };
   svg.onpointermove = (e) => {
@@ -813,57 +774,172 @@ function card(m, e) {
       band.setAttribute('width', ends[1] - ends[0]);
       return point(null);
     }
-    // On steps the value that holds at the pointer; else the nearest dot.
-    point(steps ? list.filter((p) => p.at <= at).pop() || first : list.reduce((p, q) => (Math.abs(q.at - at) < Math.abs(p.at - at) ? q : p)));
+    point(near(at));
   };
   svg.onpointerleave = () => point(null);
-  svg.onfocus = () => { if (svg.matches(':focus-visible')) point(end); };
+  svg.onfocus = () => { if (svg.matches(':focus-visible')) point(list[list.length - 1]); };
   svg.onblur = () => point(null);
-  svg.onclick = () => { if (!dragged && near && near.commit) openCommit(near.commit); };
+  svg.onclick = () => { if (!dragged && here) open(here); };
   svg.onkeydown = (e) => {
-    const n = list.indexOf(near);
+    const n = list.indexOf(here);
     if (e.key === 'ArrowLeft') point(list[Math.max(0, n - 1)]);
     else if (e.key === 'ArrowRight') point(list[Math.min(list.length - 1, n + 1)]);
-    else if (e.key === 'Enter' && near && near.commit) openCommit(near.commit);
+    else if (e.key === 'Enter' && here) open(here);
     else return;
     e.preventDefault();
   };
   box.append(svg, read);
+}
+
+/** The numbers of a graph as a table, the newest first. It is made when somebody opens it. */
+function tableOf(heads, list, cells) {
+  const table = el('details', {}, el('summary', { textContent: `Table (${list.length})` }));
+  table.ontoggle = () => {
+    if (!table.open || table.children.length > 1) return;
+    const body = el('tbody', {}, ...list.slice().reverse().map((p) => el('tr', {}, ...cells(p).map((text, k) => el('td', { textContent: text, style: k ? '' : 'white-space:nowrap' })))));
+    table.append(el('div', { className: 'rows', tabIndex: 0 }, el('table', {}, el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', { textContent: h })))), body)));
+  };
+  return table;
+}
+
+const aboutCommit = (p) => [el('div', { textContent: p.commit ? p.commit.plain : 'Build of an unknown commit' }), el('div', { className: 'muted', textContent: [p.date, p.commit && p.commit.id, p.note].filter(Boolean).join(' · ') })];
+const wordsOf = (p) => [p.commit ? `${p.commit.id} ${p.commit.plain}` : '', p.note].filter(Boolean).join(' · ');
+function commitButton(p) {
+  const b = el('button', { className: 'jump', textContent: `${p.commit.plain} (${p.date})` });
+  b.onclick = () => openCommit(p.commit);
+  return b;
+}
+
+/** Whether a number got better, in the words and the sign of the Summary; one that is neither good nor bad has no sign. */
+function changeOf(m, e, since) {
+  const by = `${signed(e.by)}${m.unit ? ` ${m.unit}` : ''}${percent(e.share) && ` (${percent(e.share)})`} since ${since}`;
+  if (!e.by) return el('p', { textContent: `The same as on ${since}` });
+  return m.better ? el('p', {}, chip(e.state), `: ${by}`) : el('p', { textContent: by });
+}
+
+// ---- A graph of one number ----
+
+/** The line goes through the middle of the last five measurements, so that it ends at the value the Summary gives. */
+function withMiddles(m, list) {
+  if (m.group === 'git') return list.map((p) => ({ ...p, mid: p.value }));
+  return list.map((p, k) => ({ ...p, mid: level(list.slice(Math.max(0, k - 4), k + 1).filter((q) => q.at < range.from === p.at < range.from).reverse()).value }));
+}
+
+/** On the Summary (`home`) the graph shows the time before these dates too. */
+function card(m, home = 'numbers') {
+  const isSummary = home === 'view-summary', { list: raw, a, b } = isSummary ? withBefore(m) : within(m), { large, box } = frame(m.id, m.name, home);
+  const what = el('p', { className: 'muted', textContent: m.what });
+  if (!raw.length) {
+    box.append(what, el('p', { textContent: m.points.length ? 'Nothing measured in these dates.' : 'Not measured yet.' }));
+    return box;
+  }
+  const e = effect(m, range.from, range.to), list = withMiddles(m, raw), first = list[0], end = list[list.length - 1], steps = m.group === 'git';
+  const cut = isSummary && !isAll() ? Math.max(a, range.from) : a, colour = e.state === 'better' || e.state === 'worse' ? STATES[e.state][1] : BLUE;
+  box.append(el('div', { className: 'now', textContent: withUnit(e.now.value, m.unit) }));
+  if (isSummary) box.append(el('p', {}, chip(e.state), `: ${percent(e.share) || signed(e.by)}, from ${withUnit(e.before.value, m.unit)}`));
+  else if (!e.before || list.length === 1 && !first.carried) box.append(el('p', { textContent: `One value, ${end.date}` }));
+  else box.append(changeOf(m, e, first.carried ? when(a) : when(e.before.at)));
+
+  const { w, h } = sizeOf(box, home, large), { L, R, T, B } = EDGE;
+  // The band is how far the number moves by itself.
+  const isLoose = !steps && m.limit > 0 && list.length > 1, room = isLoose ? m.limit : 0;
+  const values = list.flatMap((p) => [p.value, p.mid - Math.abs(p.mid) * room, p.mid + Math.abs(p.mid) * room]), isWhole = list.every((p) => Number.isInteger(p.value));
+  let low = Math.min(...values), high = Math.max(...values);
+  if (low === high) { low -= Math.abs(low) * 0.1 || 1; high += Math.abs(high) * 0.1 || 1; }
+  // What only strays must not look like a leap.
+  const more = m.limit * high * 4 - (high - low);
+  if (more > 0) { low -= more / 2; high += more / 2; }
+  if (low < (high - low) * 0.6) low = 0;
+  const ys = ticks(low, high, partsOf(h, large), isWhole), y0 = ys[0], y1 = ys[ys.length - 1];
+  const x = (at) => L + ((at - a) / (b - a)) * (w - L - R), y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (h - T - B);
+  const line = (points, to) => {
+    let d = `M${f(x(points[0].at))} ${f(y(points[0].mid))}`;
+    for (const p of points.slice(1)) d += steps ? `H${f(x(p.at))}V${f(y(p.mid))}` : `L${f(x(p.at))} ${f(y(p.mid))}`;
+    return steps ? `${d}H${f(x(to))}` : d;
+  };
+  // What was before these dates is grey; the step from there into them is not.
+  const old = list.filter((p) => p.at < cut), since = list.filter((p) => p.at >= cut), last = old[old.length - 1];
+  const drawn = [[old, cut, PAST], [last ? [steps ? { ...last, at: cut } : last, ...since] : since, b, BLUE]].filter(([points]) => points.length)
+    .map(([points, to, c]) => `<path d="${line(points, to)}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+  const edge = (way) => list.map((p) => `${f(x(p.at))} ${f(y(p.mid + way * Math.abs(p.mid) * room))}`);
+  const band = isLoose ? `<path d="M${edge(1).join('L')}L${edge(-1).reverse().join('L')}Z" fill="${BLUE}" opacity=".16"/>` : '';
+  // The word stands where the dashed line does not go through it.
+  const wordAt = isSummary && y(e.before.value) < T + 18 ? h - B - 6 : T + 11;
+  const past = (cut > a ? `<rect x="${L}" y="${T}" width="${f(x(cut) - L)}" height="${h - T - B}" fill="#242424"/><path d="M${f(x(cut))} ${T}V${h - B}" stroke="${PAST}"/><text x="${f(x(cut) - 6)}" y="${wordAt}" text-anchor="end">before</text>` : '')
+    + (isSummary ? `<path d="M${L} ${f(y(e.before.value))}H${w - R}" stroke="#9c9c9c" stroke-dasharray="4 4"/>` : '');
+
+  // Large, a step has its dot too, and a dot its value where that covers nothing.
+  const spots = (steps && !large ? [] : list.filter((p) => !p.carried)).map((p) => [x(p.at), y(p.value), number(p.value), p.at < cut]);
+  const placed = [];
+  const words = ([px, py, text], k) => {
+    const half = text.length * 3.5 + 3;
+    if (!large || px - half < L || px + half > w) return '';
+    // Below a low point, above any other, so that the line stays clear of it.
+    const isLow = [spots[k - 1], spots[k + 1]].every((q) => !q || q[1] <= py) && spots.length > 1;
+    for (const base of isLow ? [py + 18, py - 9] : [py - 9, py + 18]) {
+      const top = base - 11, foot = base + 3;
+      if (top < 0 || foot > h - B) continue;
+      if (spots.some(([qx, qy]) => Math.abs(qx - px) < half + 4 && qy > top - 4 && qy < foot + 4)) continue;
+      if (placed.some((q) => Math.abs(q.px - px) < half + q.half && q.top < foot && q.foot > top)) continue;
+      placed.push({ px, half, top, foot });
+      return `<text x="${f(px)}" y="${f(base)}" text-anchor="middle" font-size="11" fill="#e6e6e6">${text}</text>`;
+    }
+    return '';
+  };
+  // Where the line leaves the measurements out of account, they stand back.
+  const isFaint = list.some((p) => p.mid !== p.value);
+  const dots = spots.map((q, k) => (isFaint ? `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="3" fill="${q[3] ? PAST : BLUE}" opacity=".5"/>` : `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="${steps ? 2.5 : 4}" fill="${q[3] ? PAST : BLUE}" stroke="#191919" stroke-width="${steps ? 1 : 2}"/>`) + words(q, k)).join('');
+  const tip = `<circle cx="${f(x(steps ? b : end.at))}" cy="${f(y(end.mid))}" r="5" fill="${colour}" stroke="#191919" stroke-width="2"/>`;
+
+  plot(box, {
+    w, h, a, b, x, list,
+    label: `${m.name}, ${first.date} to ${end.date}: ${e.before ? `from ${withUnit(e.before.value, m.unit)} to ` : ''}${withUnit(e.now.value, m.unit)}. Left and right arrows read the values, Enter opens the commit on the map.`,
+    inner: `<g font-size="11" fill="#9c9c9c">${past}${gridOf(ys, y, w)}${datesOf(a, b, x, w, h)}</g>${band}${isFaint ? dots + drawn : drawn + dots}${tip}`,
+    // On steps the value that holds at the pointer; else the nearest dot.
+    near: (at) => (steps ? list.filter((p) => p.at <= at).pop() || first : list.reduce((p, q) => (Math.abs(q.at - at) < Math.abs(p.at - at) ? q : p))),
+    mark: (p) => `<path d="M${f(x(p.at))} ${T}V${h - B}" stroke="#9c9c9c"/><circle cx="${f(x(p.at))}" cy="${f(y(p.value))}" r="5" fill="${BLUE}" stroke="#191919" stroke-width="2"/>`,
+    say: (p) => [
+      el('b', { textContent: withUnit(p.value, m.unit) }),
+      ...(p.mid !== p.value ? [el('div', { textContent: `Middle of the last ones: ${withUnit(p.mid, m.unit)}` })] : []),
+      ...aboutCommit(p),
+      ...(p.since && p.since.length > 1 ? [el('div', { className: 'muted', textContent: `${p.since.length} commits changed the app since the dot before:` }), ...p.since.slice(-6).reverse().map((c) => el('div', { className: 'muted', textContent: `${c.time} ${c.plain}` }))] : []),
+    ],
+    open: (p) => { if (p.commit) openCommit(p.commit); },
+  });
 
   // The commit after which it moved most.
   let most = null;
-  if (e) {
+  if (isSummary) {
     const t = turn(m, e, range.from, range.to);
     if (t) most = { p: t.point, change: t.by };
     else box.append(el('p', { textContent: 'It came little by little, not with one commit.' }));
-  } else list.forEach((p, k) => {
-    const change = k ? p.value - list[k - 1].value : 0;
-    if (k && p.commit && change && !strays(m, change, list[k - 1].value) && (!most || Math.abs(change) > Math.abs(most.change))) most = { p, change };
-  });
-  if (most && most.p.commit && (e || list.length > 2)) {
-    const b2 = el('button', { className: 'jump', textContent: `${most.p.commit.plain} (${most.p.date})` });
-    b2.onclick = () => openCommit(most.p.commit);
-    box.append(el('p', {}, `${e ? 'It changed here' : 'Largest change'}, ${signed(most.change)}: `, b2));
+  } else if (steps) most = largestStep(list);
+  else {
+    const t = leap(m, range.from, range.to);
+    if (t && Math.abs(t.by) > m.limit * Math.abs(t.before)) most = { p: t.point, change: t.by };
+  }
+  if (most && most.p.commit && (isSummary || list.length > 2)) {
+    box.append(el('p', {}, `${isSummary ? 'It changed here' : 'Largest change'}, ${signed(most.change)}: `, commitButton(most.p)));
     // Measured only now and then: any of the commits since the last time can have done it.
-    const could = e && most.p.since && most.p.since.length > 1 ? most.p.since : [];
+    const could = isSummary && most.p.since && most.p.since.length > 1 ? most.p.since : [];
     if (could.length) box.append(el('details', {}, el('summary', { textContent: `${could.length} commits changed the app since the measurement before; any of them can have done it` }), el('div', { className: 'rows' }, ...could.slice().reverse().map((c) => {
       const open = el('button', { className: 'jump', textContent: `${c.date} ${c.plain}`, style: 'display:block;margin:4px 0' });
       open.onclick = () => openCommit(c);
       return open;
     }))));
   }
-  box.append(what);
-
-  const rows = list.filter((p) => !p.carried).reverse();
-  const table = el('details', {}, el('summary', { textContent: `Table (${rows.length})` }));
-  table.ontoggle = () => {
-    if (!table.open || table.children.length > 1) return;
-    const body = el('tbody');
-    for (const p of rows) body.append(el('tr', {}, el('td', { textContent: p.date, style: 'white-space:nowrap' }), el('td', { textContent: number(p.value) }), el('td', { textContent: [p.commit ? `${p.commit.id} ${p.commit.plain}` : '', p.note].filter(Boolean).join(' · ') })));
-    table.append(el('div', { className: 'rows', tabIndex: 0 }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: 'Date' }), el('th', { textContent: m.unit || 'Value' }), el('th', { textContent: 'Commit' }))), body)));
-  };
-  box.append(table);
+  box.append(what, tableOf(['Date', m.unit || 'Value', 'Commit'], list.filter((p) => !p.carried), (p) => [p.date, number(p.value), wordsOf(p)]));
   return box;
+}
+
+/** Of a number that is counted: the commit that changed it most. */
+function largestStep(list) {
+  let most = null;
+  list.forEach((p, k) => {
+    const change = k ? p.value - list[k - 1].value : 0;
+    if (p.commit && change && (!most || Math.abs(change) > Math.abs(most.change))) most = { p, change };
+  });
+  return most;
 }
 
 // The graph shown alone, as large as the window; null when all are shown.
@@ -891,7 +967,7 @@ function numbers() {
     return;
   }
   $('numbers').replaceChildren(
-    ...(series.some((m) => m.group === 'app') ? group('app', 'Measured in the app', 'Each dot stands at the time of the commit it was measured on. Drag over a chart to see a shorter time in all of them.') : []),
+    ...(series.some((m) => m.group === 'app') ? group('app', 'Measured in the app', 'Each dot is one measurement, at the time of its commit; a graph begins with its first one. The line is the middle of the last five, the band around it how far the number moves by itself. Drag over a graph to see a shorter time in all of them.') : []),
     ...group('git', 'Counted from the code', 'Worked out again each time this page is written, back to the first commit.'),
   );
   $('numbers').scrollTop = top;
@@ -1027,7 +1103,7 @@ function summary() {
   if (inApp.length) {
     out.push(el('h2', { textContent: 'Measured in the app' }), p('Before is the last value from before these dates, or the first one in them. A number is better or worse only when it changed by more than it moves by itself. Of the last five measurements within two days the middle one counts, so that one odd run does not decide.', 'muted'), judgedTable(inApp, true));
     const clear = inApp.filter((x) => ['worse', 'better', 'moved'].includes(x.e.state));
-    if (clear.length) out.push(el('h2', { textContent: 'The graphs of what changed' }), p('The dashed line is the value before. Grey is the time before these dates, blue the time in them.', 'muted'), el('div', { className: 'cards' }, ...clear.map((x) => card(x.m, x.e))));
+    if (clear.length) out.push(el('h2', { textContent: 'The graphs of what changed' }), p('The dashed line is the value before. Grey is the time before these dates, blue the time in them. The last dot is green when the number got better, red when it got worse.', 'muted'), el('div', { className: 'cards' }, ...clear.map((x) => card(x.m, 'view-summary'))));
   } else out.push(p('To see here whether a change made the app faster or slower, measure it after changes: the seconds until it has started, its memory, the size of its download. /loredump:measure in Claude Code finds out what can be measured here, and keeps what else the computer does out of the numbers.', 'muted'));
 
   if (inCode.length) out.push(el('h2', { textContent: 'Counted in the code' }), p('How safe the changes are, more than how fast the app is. A number without a good or a bad direction is only said to have changed.', 'muted'), judgedTable(inCode, false));

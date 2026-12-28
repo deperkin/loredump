@@ -10,7 +10,7 @@ const { build, page } = require('../lib/build.js');
 const { tidy, kind, sortFeatures, sortVersions, versionLines } = require('../lib/sort.js');
 const { isCode, isTest, ONE_TEST } = require('../lib/numbers.js');
 const { split, bullets, section } = require('../lib/factory.js');
-const { effect, turn, limitOf, lately } = require('../lib/impact.js');
+const { effect, leap, turn, limitOf, lately } = require('../lib/impact.js');
 
 const BOX = fs.mkdtempSync(path.join(os.tmpdir(), 'lore-test-'));
 test.after(() => fs.rmSync(BOX, { recursive: true, force: true }));
@@ -130,6 +130,9 @@ test('one odd run does not decide, and is not taken for the change', () => {
   const slower = at([...quiet, 61, 60, 90, 61, 60, 70, 71, 70, 72, 71]), e = effect(slower, from, 1);
   assert.strictEqual(e.state, 'worse');
   assert.strictEqual(turn(slower, e, from, 1).point.at, 15 * 0.01, 'where it stayed higher, not where it leapt');
+  const back = at([...quiet, 61, 60, 90, 61, 60, 40, 41, 40, 41, 40]);
+  assert.deepStrictEqual([leap(back, 0, 1).point.at, leap(back, 0, 1).by < 0], [15 * 0.01, true], 'either way, when nobody asks for one');
+  assert.strictEqual(leap(at([5, 5, 5]), 0, 1), null, 'it never moved');
   const creeping = at(Array.from({ length: 40 }, (_, k) => 100 + k));
   assert.strictEqual(turn(creeping, effect(creeping, from, 1), from, 1), null, 'little by little');
   // How much it moves is taken from measurements close together; over months a step is a real change.
