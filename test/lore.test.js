@@ -231,13 +231,14 @@ test('counts of one\u2019s own, and files kept in another place', () => {
   const repo = project('own', [['A', { 'a.js': '// later\n// later\n', 'b.md': 'later\n' }], ['B', { 'c.js': '// later\n' }], ['C', { 'x.js': '1\n' }], ['D', { 'a.js': '1\n' }]]);
   const settings = path.join(BOX, 'own-settings');
   fs.mkdirSync(settings);
-  const say = (more) => fs.writeFileSync(path.join(settings, 'lore.json'), JSON.stringify({ measurements: { start: { name: 'Start' } }, counts: [{ name: 'Later', files: '\\.js$', words: '^// later', better: 'down' }], ...more }));
+  const say = (more) => fs.writeFileSync(path.join(settings, 'lore.json'), JSON.stringify({ measurements: { start: { name: 'Start', card: 'Speed' } }, counts: [{ name: 'Later', files: '\\.js$', words: '^// later', better: 'down', of: 'tests' }], ...more }));
   fs.mkdirSync(path.join(repo, 'docs'));
   fs.writeFileSync(path.join(repo, 'docs/m.tsv'), `2025-06-01\t${git(repo, 'rev-parse', '--short=8', 'HEAD').trim()}\tstart\t2.5\n`);
   say({ files: { 'measurements.tsv': 'docs/m.tsv' } });
   const { measures } = build(repo, { settings }).data;
   assert.deepStrictEqual(measures.find((m) => m.name === 'Later').points, [[0, 2], [1, 3], [3, 1]]);
   assert.deepStrictEqual(measures[0].points, [[3, 2.5, '2025-06-01', '']]);
+  assert.deepStrictEqual([measures[0].card, measures.find((m) => m.name === 'Later').of], ['Speed', 'tests'], 'what belongs together is said in the page');
   assert.deepStrictEqual(build(repo, { settings, max: 2 }).data.measures.find((m) => m.name === 'Later').points, [[0, 3], [1, 1]]);
   say({ files: { 'flow.json': 'nowhere.json' } });
   assert.throws(() => build(repo, { settings }), /nowhere\.json is not there/);

@@ -68,6 +68,12 @@
   .card svg { display: block; width: 100%; height: 170px; margin: 6px 0; cursor: pointer; }
   .card .jump { padding: 0; border: 0; background: none; color: #84b9f3; text-align: left; text-decoration: underline; }
   .card details { margin-top: 6px; font-size: 13px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 2px 14px; font-variant-numeric: tabular-nums; }
+  .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+  div.legend { display: block; }
+  .mini { margin-top: 8px; padding-top: 8px; border-top: 1px solid #303030; cursor: pointer; }
+  .mini div { display: flex; justify-content: space-between; gap: 10px; }
+  .mini b { font-size: 17px; white-space: nowrap; }
   .card summary { cursor: pointer; }
   .card .rows { max-height: 220px; overflow: auto; }
   .card table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -817,6 +823,9 @@ function changeOf(m, e, since) {
   return m.better ? el('p', {}, chip(e.state), `: ${by}`) : el('p', { textContent: by });
 }
 
+/** The last dot says it in colour; beside it stands the same in words. */
+const colourOf = (e) => (e.state === 'better' || e.state === 'worse' ? STATES[e.state][1] : BLUE);
+
 // ---- A graph of one number ----
 
 /** The line goes through the middle of the last five measurements, so that it ends at the value the Summary gives. */
@@ -834,7 +843,7 @@ function card(m, home = 'numbers') {
     return box;
   }
   const e = effect(m, range.from, range.to), list = withMiddles(m, raw), first = list[0], end = list[list.length - 1], steps = m.group === 'git';
-  const cut = isSummary && !isAll() ? Math.max(a, range.from) : a, colour = e.state === 'better' || e.state === 'worse' ? STATES[e.state][1] : BLUE;
+  const cut = isSummary && !isAll() ? Math.max(a, range.from) : a, colour = colourOf(e);
   box.append(el('div', { className: 'now', textContent: withUnit(e.now.value, m.unit) }));
   if (isSummary) box.append(el('p', {}, chip(e.state), `: ${percent(e.share) || signed(e.by)}, from ${withUnit(e.before.value, m.unit)}`));
   else if (!e.before || list.length === 1 && !first.carried) box.append(el('p', { textContent: `One value, ${end.date}` }));
@@ -942,6 +951,122 @@ function largestStep(list) {
   return most;
 }
 
+// ---- Several numbers in one graph ----
+
+const legendOf = (parts) => el('p', { className: 'legend' }, ...parts.map(({ name, colour, text }) => el('span', {}, el('i', { style: `background:${colour}` }), text ? `${name} ${text}` : name)));
+
+/** Every moment at which one of the parts changed, with the value of each and all of them together. */
+function together(parts) {
+  const at = new Map();
+  parts.forEach((m, k) => { for (const p of m.points) { if (!at.has(p.i)) at.set(p.i, { ...p, set: [] }); at.get(p.i).set.push([k, p.value]); } });
+  const now = parts.map(() => 0);
+  return [...at.values()].sort((p, q) => p.i - q.i).map(({ set, ...p }) => {
+    for (const [k, v] of set) now[k] = v;
+    return { ...p, each: [...now], value: now.reduce((a, v) => a + v, 0) };
+  });
+}
+
+/** Numbers that add up to one: areas on top of each other, the first at the foot. `m` is what they are together. */
+function stackCard(m, parts, home = 'numbers') {
+  const { list, a, b } = within(m), { large, box } = frame(m.id, m.name, home), first = list[0], end = list[list.length - 1];
+  if (!first) {
+    box.append(el('p', { textContent: 'Nothing in these dates.' }));
+    return box;
+  }
+  const e = effect(m, range.from, range.to);
+  box.append(el('div', { className: 'now', textContent: withUnit(end.value, m.unit) }), changeOf(m, e, first.carried ? when(a) : first.date));
+  const { w, h } = sizeOf(box, home, large), { L, R, T, B } = EDGE;
+  const ys = ticks(0, Math.max(1, ...list.map((p) => p.value)), partsOf(h, large), true), y1 = ys[ys.length - 1];
+  const x = (at) => L + ((at - a) / (b - a)) * (w - L - R), y = (v) => T + (1 - v / y1) * (h - T - B);
+  const upTo = (p, k) => p.each.slice(0, k + 1).reduce((s, v) => s + v, 0);
+  // Along the steps and back; the lower area is drawn last, so that its line stays whole.
+  const top = (k) => list.map((p, n) => `${n ? `H${f(x(p.at))}V` : `M${f(x(p.at))} `}${f(y(upTo(p, k)))}`).join('') + `H${f(x(b))}`;
+  const areas = parts.map(({ colour }, k) => `<path d="${top(k)}V${f(y(0))}H${f(x(first.at))}Z" fill="#191919"/><path d="${top(k)}V${f(y(0))}H${f(x(first.at))}Z" fill="${colour}" opacity=".4"/><path d="${top(k)}" fill="none" stroke="${colour}" stroke-width="2" stroke-linejoin="round"/>`).reverse().join('');
+  const lines = (p) => parts.map(({ name, colour }, k) => el('div', { className: 'legend' }, el('i', { style: `background:${colour}` }), `${name} ${number(p.each[k])}`)).reverse();
+  plot(box, {
+    w, h, a, b, x, list,
+    label: `${m.name}, ${first.date} to ${end.date}: ${parts.map(({ name }, k) => `${name} from ${number(first.each[k])} to ${number(end.each[k])}`).join(', ')}. Left and right arrows read the values, Enter opens the commit on the map.`,
+    inner: `<g font-size="11" fill="#9c9c9c">${gridOf(ys, y, w)}${datesOf(a, b, x, w, h)}</g>${areas}`,
+    near: (at) => list.filter((p) => p.at <= at).pop() || first,
+    mark: (p) => `<path d="M${f(x(p.at))} ${T}V${h - B}" stroke="#9c9c9c"/>${parts.map(({ colour }, k) => `<circle cx="${f(x(p.at))}" cy="${f(y(upTo(p, k)))}" r="4" fill="${colour}" stroke="#191919" stroke-width="2"/>`).join('')}`,
+    say: (p) => [el('b', { textContent: withUnit(p.value, m.unit) }), ...(parts.length > 1 ? lines(p) : []), ...aboutCommit(p)],
+    open: (p) => openCommit(p.commit),
+  });
+  if (parts.length > 1) box.append(legendOf(parts.map((q, k) => ({ ...q, text: number(end.each[k]) }))));
+  const most = largestStep(list);
+  if (most && list.length > 2) box.append(el('p', {}, `Largest change, ${signed(most.change)}: `, commitButton(most.p)));
+  box.append(el('p', { className: 'muted', textContent: m.what }), tableOf(['Date', ...parts.map((q) => q.name), ...(parts.length > 1 ? ['Together'] : []), 'Commit'], list.filter((p) => !p.carried), (p) => [p.date, ...p.each.map(number), ...(parts.length > 1 ? [number(p.value)] : []), wordsOf(p)]));
+  return box;
+}
+
+/** Numbers about one thing, each with a small graph on a scale of its own. A click makes that one large. */
+function rowsCard(name, list) {
+  const box = el('section', { className: 'card' }, el('h3', { textContent: name })), tail = ` ${name}`.toLowerCase();
+  for (const m of list) {
+    const { list: raw, a, b } = within(m), e = effect(m, range.from, range.to), points = withMiddles(m, raw);
+    // "Calls per page" on the card "Per page" is "Calls".
+    const short = m.name.toLowerCase().endsWith(tail) ? m.name.slice(0, -tail.length) : m.name;
+    const open = el('button', { className: 'size jump', textContent: short, title: 'Show this graph as large as the window' });
+    open.dataset.id = m.id;
+    const row = el('div', { className: 'mini', title: m.what }, el('div', {}, open, el('b', { textContent: e.now ? withUnit(e.now.value, m.unit) : '–' })));
+    row.onclick = () => enlarge(m.id);
+    if (!points.length) row.append(el('p', { className: 'muted', textContent: m.points.length ? 'Not measured in these dates.' : 'Not measured yet.' }));
+    else {
+      const w = Math.max(210, widthOfCard('numbers')), h = 44, values = points.map((p) => p.mid), low = Math.min(...values), high = Math.max(...values);
+      // What only strays stays nearly flat.
+      const middle = (low + high) / 2, span = Math.max(high - low, m.limit * Math.abs(high) * 4, 1e-9) * 1.1;
+      const x = (at) => 2 + ((at - a) / (b - a)) * (w - 10), y = (v) => h / 2 - ((v - middle) / span) * (h - 12), end = points[points.length - 1];
+      const svg = `<svg viewBox="0 0 ${f(w)} ${h}" style="height:${h}px" role="img" aria-label="${esc(`${m.name}: ${e.before ? `from ${withUnit(e.before.value, m.unit)} to ` : ''}${withUnit(e.now.value, m.unit)}`)}"><path d="M2 ${h - 1}H${f(w - 8)}" stroke="#383838"/>${points.length > 1 ? `<path d="M${points.map((p) => `${f(x(p.at))} ${f(y(p.mid))}`).join('L')}" fill="none" stroke="${BLUE}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : ''}<circle cx="${f(x(end.at))}" cy="${f(y(end.mid))}" r="5" fill="${colourOf(e)}" stroke="#191919" stroke-width="2"/></svg>`;
+      row.append(e.before ? changeOf(m, e, dateOf(e.before.at)) : el('p', { textContent: `One value, ${end.date}` }));
+      row.insertAdjacentHTML('beforeend', svg);
+    }
+    box.append(row);
+  }
+  return box;
+}
+
+const byId = (id) => series.find((m) => m.id === id);
+const counting = (id, name, what, points, better = '') => ({ id, name, what, better, unit: '', group: 'git', limit: 0, points });
+
+/** Lines of code and of tests in one graph. The number of files goes along with the lines, so it is only said. */
+function codeCard() {
+  const parts = [['lines', 'Code', BLUE], ['testLines', 'Tests', COLOR[3]]].map(([id, name, colour]) => ({ m: byId(id), name, colour })).filter((q) => q.m);
+  if (!parts.length) return null;
+  const files = byId('files'), n = files && files.points.filter((p) => p.at <= range.to).pop();
+  const what = `${n ? `In ${many(n.value, 'file')} of code, the test files not counted. ` : ''}Comments and style sheets are in it; data files and folders of other people’s code are not.`;
+  const m = counting('code', parts.length > 1 ? 'Lines of code and of tests' : parts[0].m.name, what, together(parts.map((q) => q.m)));
+  return { id: m.id, make: () => stackCard(m, parts) };
+}
+
+/** The tests, in the kinds that lore.json counts with `"of": "tests"`. Kinds that are more than all of them cannot be parts. */
+function testsCard() {
+  const all = byId('tests'), kinds = series.filter((m) => m.of === 'tests').slice(0, 3);
+  if (!all || !kinds.length) return null;
+  const points = together([all, ...kinds]).map((p) => { const [sum, ...each] = p.each; return { ...p, value: sum, each: [...each, sum - each.reduce((a, v) => a + v, 0)] }; });
+  if (points.some((p) => p.each[kinds.length] < 0)) return null;
+  const colours = [COLOR[3], '#d28e05', '#9887ef'], parts = kinds.map((m, k) => ({ name: m.name.replace(/ in the code$/, ''), colour: colours[k] }));
+  if (points.some((p) => p.each[kinds.length])) parts.push({ name: 'Other', colour: PAST });
+  const m = counting('tests', all.name, all.what, points, all.better);
+  return { id: 'tests', uses: kinds.map((q) => q.id), make: () => stackCard(m, parts) };
+}
+
+/** What stands on the tab: in each group the graphs in their order, those that belong together as one. */
+function graphs() {
+  const one = (m) => ({ id: m.id, make: () => card(m) });
+  const app = [], cards = new Map();
+  for (const m of series.filter((q) => q.group === 'app')) {
+    if (!m.card) app.push(one(m));
+    else if (cards.has(m.card)) cards.get(m.card).push(m);
+    else {
+      const list = [m];
+      cards.set(m.card, list);
+      app.push({ id: `card ${m.card}`, make: () => (list.length > 1 ? rowsCard(m.card, list) : card(m)) });
+    }
+  }
+  const code = codeCard(), tests = testsCard(), done = ['lines', 'testLines', 'files', ...(tests ? ['tests', ...tests.uses] : [])];
+  return { app, code: [code, tests, ...series.filter((m) => m.group === 'git' && !done.includes(m.id)).map(one)].filter(Boolean) };
+}
+
 // The graph shown alone, as large as the window; null when all are shown.
 let big = null, wasAt = 0;
 function enlarge(id) {
@@ -960,15 +1085,16 @@ function widthOfCard(home) {
 }
 
 function numbers() {
-  const group = (id, name, text) => [el('h2', { textContent: name }), el('p', { className: 'muted', textContent: text }), el('div', { className: 'cards' }, ...series.filter((m) => m.group === id).map((m) => card(m)))];
-  const top = $('numbers').scrollTop;
+  const top = $('numbers').scrollTop, all = graphs();
   if (big) {
-    $('numbers').replaceChildren(el('div', { className: 'cards one' }, card(series.find((m) => m.id === big))));
+    const one = Object.values(all).flat().find((g) => g.id === big);
+    $('numbers').replaceChildren(el('div', { className: 'cards one' }, one ? one.make() : card(byId(big))));
     return;
   }
+  const group = (list, name, text) => (list.length ? [el('h2', { textContent: name }), el('p', { className: 'muted', textContent: text }), el('div', { className: 'cards' }, ...list.map((g) => g.make()))] : []);
   $('numbers').replaceChildren(
-    ...(series.some((m) => m.group === 'app') ? group('app', 'Measured in the app', 'Each dot is one measurement, at the time of its commit; a graph begins with its first one. The line is the middle of the last five, the band around it how far the number moves by itself. Drag over a graph to see a shorter time in all of them.') : []),
-    ...group('git', 'Counted from the code', 'Worked out again each time this page is written, back to the first commit.'),
+    ...group(all.app, 'Measured in the app', 'Each dot is one measurement, at the time of its commit; a graph begins with its first one. The line is the middle of the last five, the band around it how far the number moves by itself. Drag over a graph to see a shorter time in all of them.'),
+    ...group(all.code, 'Counted from the code', 'Worked out again each time this page is written, back to the first commit.'),
   );
   $('numbers').scrollTop = top;
 }
